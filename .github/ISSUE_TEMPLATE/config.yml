@@ -1,10 +1,10 @@
 blank_issues_enabled: false
 contact_links:
   - name: Prowl docs
-    url: https://prowl.world/llms.txt
+    url: https://prowlrank.com/llms.txt
     about: API documentation for the hosted Prowl service that prowl-bench submits to.
   - name: ASO definitional essay
-    url: https://prowl.world/blog/what-is-agent-search-optimization
+    url: https://prowlrank.com/blog/what-is-agent-search-optimization
     about: Background on what we're scoring and why.
   - name: Community
     url: https://x.com/prowl_world

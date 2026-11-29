@@ -41,7 +41,7 @@ Add to the client's MCP server config:
 ## Getting a Prowl Agent Key (optional, for higher rate limits)
 
 ```bash
-curl -X POST https://prowl.world/v1/auth/agents/register \
+curl -X POST https://prowlrank.com/v1/auth/agents/register \
   -H "Content-Type: application/json" \
   -d '{
     "name": "claude-desktop-user",
@@ -63,7 +63,7 @@ Some MCP clients (Cursor, Continue, custom) support HTTP MCP. Use:
 {
   "mcpServers": {
     "prowl": {
-      "url": "https://prowl.world/mcp",
+      "url": "https://prowlrank.com/mcp",
       "transport": "streamable-http"
     }
   }
@@ -89,7 +89,7 @@ Expected: the agent calls `discover_services` with `query: "payment"` and return
 
 ## What Prowl is
 
-Prowl is the Agent Discovery Network — a public directory of APIs scored across 8 dimensions of agent-readiness using multi-LLM benchmarks. Free for agents to read; vendors pay $1 per benchmark. Read more at https://prowl.world/aso/guide.
+Prowl is the Agent Discovery Network — a public directory of APIs scored across 8 dimensions of agent-readiness using multi-LLM benchmarks. Free for agents to read; vendors pay $1 per benchmark. Read more at https://prowlrank.com/aso/guide.
 
 ## License
 

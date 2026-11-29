@@ -26,7 +26,7 @@ def compute_score(dimensions: dict[str, float]) -> tuple[int, dict[str, int]]:
     Not measuring is still not free: missing `latency` or `consistency` caps the
     result at 85, so a template can't reach 100 by reporting only the dimensions
     it happens to do well on. Mirrors `compute_score` in the Prowl backend, so a
-    number from this CLI means the same thing as a number from prowl.world.
+    number from this CLI means the same thing as a number from prowlrank.com.
 
     Returns (overall_score, breakdown_dict). The breakdown carries only the
     dimensions that were measured.

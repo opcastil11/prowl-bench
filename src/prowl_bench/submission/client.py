@@ -81,7 +81,7 @@ async def submit_to_prowl(report: BenchmarkReport) -> dict:
     """Submit benchmark results to the Prowl Open Benchmark Protocol.
 
     Requires PROWL_AGENT_KEY to be set. The target service must already
-    exist in the Prowl catalog (register at prowl.world first if not).
+    exist in the Prowl catalog (register at prowlrank.com first if not).
     """
     cfg = get_config()
     if not cfg.prowl_agent_key:
@@ -103,7 +103,7 @@ async def submit_to_prowl(report: BenchmarkReport) -> dict:
             raise RuntimeError(
                 f"Service '{report.name}' ({report.url}) was not found in the Prowl "
                 "catalog. Open-protocol submissions need a registered service. "
-                "Register it at https://prowl.world or use --provide to land-grab."
+                "Register it at https://prowlrank.com or use --provide to land-grab."
             )
 
         payload = {
@@ -157,7 +157,7 @@ async def submit_as_vendor(report: BenchmarkReport) -> dict:
     cfg = get_config()
     if not cfg.prowl_vendor_jwt:
         raise RuntimeError(
-            "PROWL_VENDOR_JWT not set. Log in at https://prowl.world/app#/login "
+            "PROWL_VENDOR_JWT not set. Log in at https://prowlrank.com/app#/login "
             "and copy the token from localStorage (key: prowl_jwt). Then run "
             "`export PROWL_VENDOR_JWT=eyJ...` and retry --vendor-submit."
         )
@@ -192,7 +192,7 @@ async def submit_as_vendor(report: BenchmarkReport) -> dict:
             raise RuntimeError(
                 f"Service '{report.name}' ({report.url}) was not found in the Prowl "
                 "catalog. Vendor self-submissions require a registered + claimed + "
-                "DNS-verified service. Register it first at https://prowl.world."
+                "DNS-verified service. Register it first at https://prowlrank.com."
             )
         payload["service_id"] = service_id
 
@@ -213,7 +213,7 @@ async def submit_as_vendor(report: BenchmarkReport) -> dict:
             )
             return data
         elif resp.status_code == 401:
-            raise RuntimeError("Invalid or expired PROWL_VENDOR_JWT. Re-login at https://prowl.world.")
+            raise RuntimeError("Invalid or expired PROWL_VENDOR_JWT. Re-login at https://prowlrank.com.")
         elif resp.status_code == 403:
             raise RuntimeError(
                 f"Permission denied: {resp.text[:300]}. The service must be claimed "

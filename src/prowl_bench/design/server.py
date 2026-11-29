@@ -1,7 +1,7 @@
 """Local web server for `prowl-bench design ui`.
 
 Serves the static UI bundle (HTML + JS, no backend) from a localhost
-port. The UI itself fetches from https://prowl.world/v1/endpoint/review
+port. The UI itself fetches from https://prowlrank.com/v1/endpoint/review
 for paid scoring — no LLM keys are needed locally.
 
 Why stdlib http.server instead of FastAPI/Hono? Zero new deps in the

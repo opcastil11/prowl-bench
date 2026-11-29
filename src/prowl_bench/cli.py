@@ -716,7 +716,7 @@ def manifest(
     \b
         prowl-bench design manifest stripe.json --vendor-pubkey <hex> -o stripe.myc.unsigned
         # ... sign stripe.myc.unsigned offline with your Ed25519 key ...
-        # ... submit the signed bytes to prowl.world for co-signing ...
+        # ... submit the signed bytes to prowlrank.com for co-signing ...
 
     For testing, omit --vendor-pubkey to have an ephemeral keypair generated
     for you. Add --sign to also vendor-sign with that ephemeral key.
@@ -915,7 +915,7 @@ def review(
     ),
     api_base: str | None = typer.Option(
         None, "--api-base", envvar="PROWL_BASE_URL",
-        help="Override the Prowl API base URL (default: https://prowl.world).",
+        help="Override the Prowl API base URL (default: https://prowlrank.com).",
     ),
     vendor_jwt: str | None = typer.Option(
         None, "--vendor-jwt", envvar="PROWL_VENDOR_JWT",
@@ -954,7 +954,7 @@ def review(
 
     # Cloud path.
     import httpx
-    base = (api_base or "https://prowl.world").rstrip("/")
+    base = (api_base or "https://prowlrank.com").rstrip("/")
     headers = {"Content-Type": "application/json"}
     if vendor_jwt:
         headers["Authorization"] = f"Bearer {vendor_jwt}"
@@ -1027,7 +1027,7 @@ def test(
     ),
     api_base: str | None = typer.Option(
         None, "--api-base", envvar="PROWL_BASE_URL",
-        help="Override the Prowl API base URL (default: https://prowl.world).",
+        help="Override the Prowl API base URL (default: https://prowlrank.com).",
     ),
     vendor_jwt: str | None = typer.Option(
         None, "--vendor-jwt", envvar="PROWL_VENDOR_JWT", help="Vendor JWT for billing.",
@@ -1084,7 +1084,7 @@ def test(
         raise typer.Exit(1)
     _, raw_text = _load_inline_spec(spec)
 
-    base = (api_base or "https://prowl.world").rstrip("/")
+    base = (api_base or "https://prowlrank.com").rstrip("/")
     headers = {"Content-Type": "application/json"}
     if vendor_jwt:
         headers["Authorization"] = f"Bearer {vendor_jwt}"
@@ -1150,7 +1150,7 @@ def run(
     parallelism: int = typer.Option(5, "--parallelism", min=1, max=10),
     api_base: str | None = typer.Option(
         None, "--api-base", envvar="PROWL_BASE_URL",
-        help="Override the Prowl API base URL (default: https://prowl.world).",
+        help="Override the Prowl API base URL (default: https://prowlrank.com).",
     ),
     vendor_jwt: str | None = typer.Option(
         None, "--vendor-jwt", envvar="PROWL_VENDOR_JWT",
@@ -1202,7 +1202,7 @@ async def _run_design(
     import httpx
 
     _spec_obj, raw_text = _load_inline_spec(source)
-    base = (api_base or "https://prowl.world").rstrip("/")
+    base = (api_base or "https://prowlrank.com").rstrip("/")
     url = f"{base}/v1/design/run"
 
     payload: dict = {"spec_inline": raw_text, "max_ops": max_ops, "parallelism": parallelism}

@@ -17,10 +17,10 @@ class BenchConfig(BaseSettings):
 
     # Prowl submission (optional — only needed for --submit)
     prowl_agent_key: str = ""
-    prowl_base_url: str = "https://prowl.world"
+    prowl_base_url: str = "https://prowlrank.com"
 
     # Vendor self-attestation (optional — only needed for --vendor-submit)
-    # Get a JWT by logging in at https://prowl.world/app#/login and copying
+    # Get a JWT by logging in at https://prowlrank.com/app#/login and copying
     # the token from localStorage (key: prowl_jwt).
     prowl_vendor_jwt: str = ""
 

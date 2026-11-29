@@ -65,7 +65,7 @@ tailwind.config = {
     <span class="text-zinc-700">·</span>
     <span id="auth-state" class="flex items-center gap-3">
       <button id="signin-btn" onclick="openLogin()" class="text-zinc-200 hover:text-emerald-400">Sign in</button>
-      <a href="https://prowl.world/app#/login" class="text-emerald-400 hover:text-emerald-300 font-medium">Sign up</a>
+      <a href="https://prowlrank.com/app#/login" class="text-emerald-400 hover:text-emerald-300 font-medium">Sign up</a>
     </span>
   </nav>
 </header>
@@ -131,7 +131,7 @@ tailwind.config = {
     <section id="ep-detail" class="flex-1 overflow-y-auto"></section>
   </div>
 
-  <p class="text-xs text-zinc-500 text-center mt-3">Everything above runs client-side from the local server (<code>prowl-bench design ui</code>). The "Score" button is the only network call — it goes to Prowl's hosted multi-LLM scorer at <code>prowl.world/v1/endpoint/review</code> with your free-tier credits. Disconnect from the internet and everything except scoring still works.</p>
+  <p class="text-xs text-zinc-500 text-center mt-3">Everything above runs client-side from the local server (<code>prowl-bench design ui</code>). The "Score" button is the only network call — it goes to Prowl's hosted multi-LLM scorer at <code>prowlrank.com/v1/endpoint/review</code> with your free-tier credits. Disconnect from the internet and everything except scoring still works.</p>
 </section>
 
 <!-- How it works -->
@@ -198,7 +198,7 @@ tailwind.config = {
   <div class="max-w-5xl mx-auto flex flex-wrap gap-4 items-baseline">
     <a href="https://github.com/opcastil11/prowl-bench" class="text-zinc-400 hover:text-emerald-400">prowl-bench</a>
     <a href="https://mycelio.prowl.world" class="text-zinc-400 hover:text-emerald-400">mycelio</a>
-    <a href="https://prowl.world" class="text-zinc-400 hover:text-emerald-400">prowl.world</a>
+    <a href="https://prowlrank.com" class="text-zinc-400 hover:text-emerald-400">prowlrank.com</a>
     <span class="flex-1"></span>
     <span>© 2026 · v0 experimental</span>
   </div>
@@ -225,10 +225,10 @@ tailwind.config = {
       <div id="login-error" class="hidden text-xs text-red-400"></div>
       <div class="flex items-center justify-between pt-2">
         <button type="submit" class="bg-emerald-600 hover:bg-emerald-500 text-white px-5 py-2 rounded-lg text-sm font-medium transition">Sign in</button>
-        <a href="https://prowl.world/app#/login" class="text-xs text-zinc-500 hover:text-emerald-400">New here? Create an account &rarr;</a>
+        <a href="https://prowlrank.com/app#/login" class="text-xs text-zinc-500 hover:text-emerald-400">New here? Create an account &rarr;</a>
       </div>
       <p class="text-[11px] text-zinc-600 pt-2 border-t border-zinc-800">
-        Your account works across prowl.world and design.prowl.world.
+        Your account works across prowlrank.com and design.prowl.world.
         Free tier on this domain: <span class="text-zinc-400">3 reviews/day anonymous</span>,
         <span class="text-emerald-400">10/day once signed in</span>.
       </p>
@@ -679,8 +679,8 @@ function _genOpenAPI(endpoints, title) {
   return { openapi: '3.0.3', info: { title, version: '1.0.0', description: 'Optimized for LLM consumption by Prowl Design' }, paths };
 }
 
-// ─── Auth (cross-subdomain JWT, mirrors prowl.world/app) ───
-const PROWL_API = 'https://prowl.world';
+// ─── Auth (cross-subdomain JWT, mirrors prowlrank.com/app) ───
+const PROWL_API = 'https://prowlrank.com';
 let auth = null;
 try { auth = JSON.parse(localStorage.getItem('prowl_auth') || 'null'); } catch (e) { auth = null; }
 
@@ -694,14 +694,14 @@ function renderAuthState() {
         ${esc(email.length > 24 ? email.slice(0, 22) + '…' : email)}
         <span class="text-emerald-400 ml-1 font-mono">· 10/day</span>
       </span>
-      <a href="https://prowl.world/app" class="text-zinc-400 hover:text-white">Dashboard</a>
+      <a href="https://prowlrank.com/app" class="text-zinc-400 hover:text-white">Dashboard</a>
       <button onclick="signOut()" class="text-zinc-500 hover:text-red-400">Sign out</button>
     `;
   } else {
     host.innerHTML = `
       <span class="text-[11px] text-zinc-500 font-mono mr-1">3/day free</span>
       <button id="signin-btn" onclick="openLogin()" class="text-zinc-200 hover:text-emerald-400">Sign in</button>
-      <a href="https://prowl.world/app#/login" class="text-emerald-400 hover:text-emerald-300 font-medium">Sign up</a>
+      <a href="https://prowlrank.com/app#/login" class="text-emerald-400 hover:text-emerald-300 font-medium">Sign up</a>
     `;
   }
 }

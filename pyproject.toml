@@ -37,9 +37,9 @@ design = ["mycelio>=0.0.1"]
 prowl-bench = "prowl_bench.cli:app"
 
 [project.urls]
-Homepage = "https://prowl.world"
+Homepage = "https://prowlrank.com"
 Repository = "https://github.com/opcastil11/prowl-bench"
-Documentation = "https://prowl.world/docs"
+Documentation = "https://prowlrank.com/docs"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/prowl_bench"]

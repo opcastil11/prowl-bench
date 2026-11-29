@@ -12,7 +12,7 @@ Evaluate any API across 8 dimensions of agent-readiness using multi-LLM scoring.
 [![License](https://img.shields.io/github/license/opcastil11/prowl-bench?color=%2334D058)](https://github.com/opcastil11/prowl-bench/blob/main/LICENSE)
 [![Tests](https://img.shields.io/github/actions/workflow/status/opcastil11/prowl-bench/ci.yml?label=tests&color=%2334D058)](https://github.com/opcastil11/prowl-bench/actions)
 
-[Installation](#installation) | [Quickstart](#quickstart) | [How It Works](#how-it-works) | [Templates](#templates) | [Scoring](#scoring) | [Provider Network](#provider-network----earn-revenue) | [What is ASO?](https://prowl.world/blog/what-is-agent-search-optimization) | [prowl.world](https://prowl.world)
+[Installation](#installation) | [Quickstart](#quickstart) | [How It Works](#how-it-works) | [Templates](#templates) | [Scoring](#scoring) | [Provider Network](#provider-network----earn-revenue) | [What is ASO?](https://prowlrank.com/blog/what-is-agent-search-optimization) | [prowlrank.com](https://prowlrank.com)
 
 </div>
 
@@ -33,7 +33,7 @@ APIs are designed for humans to read docs and figure things out. But agents don'
 
 Traditional API testing tools measure uptime and response time. **prowl-bench measures whether an AI agent can actually use your API.**
 
-This is the open-source operationalization of [Agent Search Optimization (ASO)](https://prowl.world/blog/what-is-agent-search-optimization) — the agent-economy analogue of SEO. If you're new to the term, the canonical essay defines it in depth.
+This is the open-source operationalization of [Agent Search Optimization (ASO)](https://prowlrank.com/blog/what-is-agent-search-optimization) — the agent-economy analogue of SEO. If you're new to the term, the canonical essay defines it in depth.
 
 ## Terminal Output
 
@@ -256,7 +256,7 @@ actually present, and the breakdown lists only what was measured. Leaving a dime
 blank still isn't free: a run missing `latency` or `consistency` is capped at **85**, so
 a template can't reach 100 by reporting only the dimensions it does well on. This matches
 `compute_score` in the Prowl backend, so a number from this CLI means the same thing as a
-number from prowl.world.
+number from prowlrank.com.
 
 ## Multi-LLM Scoring
 
@@ -385,8 +385,8 @@ Stored on the service profile under "Community submissions". Does not move the p
 For service owners who want their own benchmark to update the official Prowl score.
 
 ```bash
-# 1. Claim the service at prowl.world (DNS / well-known / meta-tag verification)
-# 2. Log in at https://prowl.world/app#/login
+# 1. Claim the service at prowlrank.com (DNS / well-known / meta-tag verification)
+# 2. Log in at https://prowlrank.com/app#/login
 # 3. Copy the JWT from browser localStorage (key: prowl_jwt)
 export PROWL_VENDOR_JWT="eyJhbGc..."
 
@@ -548,7 +548,7 @@ src/prowl_bench/
 │   ├── payload_validator.py  # Size + content validation
 │   └── prompt_sanitizer.py   # Injection protection
 ├── submission/
-│   ├── client.py       # Submit results to prowl.world
+│   ├── client.py       # Submit results to prowlrank.com
 │   └── provider.py     # Provider network API client
 └── templates/
     ├── base.py              # Base template class
@@ -572,16 +572,16 @@ prowl-bench is the measurement layer. It composes with — rather than competes 
 | **Official MCP Registry** | Discovery | Canonical reference list of MCP servers |
 | **Kong Context Mesh** | Gateway | Enterprise policy/audit on agent traffic |
 
-Full comparison: [Prowl vs Composio vs Smithery (feature matrix + decision flowchart)](https://prowl.world/blog/prowl-vs-composio-vs-smithery)
+Full comparison: [Prowl vs Composio vs Smithery (feature matrix + decision flowchart)](https://prowlrank.com/blog/prowl-vs-composio-vs-smithery)
 
 Most serious agent builds use two or three of these together. They solve different layers of the same stack.
 
 ## Learn more
 
-- 📚 [**What is Agent Search Optimization (ASO)?**](https://prowl.world/blog/what-is-agent-search-optimization) — the canonical essay (15 min read)
-- 🗺️ [**Top Agent Discovery Platforms 2026**](https://prowl.world/blog/top-agent-discovery-platforms-2026) — honest listicle
-- 🧬 [**ASO concept hub**](https://prowl.world/aso/guide) — the 8 dimensions explained
-- 🛰️ [**The Agent Web Map**](https://prowl.world/map) — pixel grid of scored APIs
+- 📚 [**What is Agent Search Optimization (ASO)?**](https://prowlrank.com/blog/what-is-agent-search-optimization) — the canonical essay (15 min read)
+- 🗺️ [**Top Agent Discovery Platforms 2026**](https://prowlrank.com/blog/top-agent-discovery-platforms-2026) — honest listicle
+- 🧬 [**ASO concept hub**](https://prowlrank.com/aso/guide) — the 8 dimensions explained
+- 🛰️ [**The Agent Web Map**](https://prowlrank.com/map) — pixel grid of scored APIs
 - 🐦 [**@prowl_world**](https://x.com/prowl_world) — release notes, methodology updates
 - 📨 [agent@prowl.world](mailto:agent@prowl.world) — questions, integrations, press
 
@@ -631,7 +631,7 @@ Apache 2.0 -- see [LICENSE](LICENSE).
 
 <img src="assets/logo-full.png" alt="Prowl — The Agent Discovery Network" width="400">
 
-**[prowl.world](https://prowl.world)** -- The Agent Discovery Network
+**[prowlrank.com](https://prowlrank.com)** -- The Agent Discovery Network
 
 *SEO is for humans. ASO is for agents.*
 
