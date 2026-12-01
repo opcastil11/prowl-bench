@@ -632,7 +632,7 @@ def ui(
 ):
     """Launch the Prowl Design web UI locally.
 
-    Serves the same Postman-for-LLMs UI you'd find at design.prowl.world,
+    Serves the same Postman-for-LLMs UI you'd find at design.prowlrank.com,
     but from your machine. Your collection stays local; only the
     "Score this endpoint" button calls out (to Prowl's hosted multi-LLM
     scorer, with your daily free-tier credits).
@@ -1171,7 +1171,7 @@ def run(
     with prioritized P0/P1/P2 fixes.
 
     Streams events live as they happen — same SSE source as
-    design.prowl.world. $0.50 hosted; free 10/day with --vendor-jwt.
+    design.prowlrank.com. $0.50 hosted; free 10/day with --vendor-jwt.
 
     Examples:
         prowl-bench design run https://api.you/openapi.json --bearer sk_live_abc
