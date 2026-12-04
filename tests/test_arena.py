@@ -123,17 +123,18 @@ def test_parse():
 
 
 async def test_loop_with_fake_backend():
-    replies = iter([json.dumps({"think": "t", "requests": [{"method": "GET", "path": "/rooms"}]}),
+    replies = iter([json.dumps({"think": "t", "score": 140, "requests": [{"method": "GET", "path": "/rooms"}]}),
                     json.dumps({"requests": [], "guide": "g" * 9000})])
 
     async def fake(model, system, user):
         assert "h1" not in user and "Noa" not in user  # held-out tasks never reach a learner
-        return next(replies), 0.01
+        return next(replies), 0.01, 7
     s = await learn(fake, "m", "roomly", 0)
     assert len(s.guide) == 2000 and s.requests == 1 and s.stop == "finished" and s.usd == pytest.approx(0.02)
+    assert s.tokens == 14 and s.steps[0].score == 100 and s.steps[1].score is None
 
     async def idle(model, system, user):
-        return '{"requests": [], "done": true}', 0.0
+        return '{"requests": [], "done": true}', 0.0, 0
     assert not (await solve(idle, "m", "roomly", Roomly.heldout[0], "")).passed
 
 
@@ -146,8 +147,20 @@ async def test_outage_is_dropped_then_resumed(tmp_path):
     assert r["dropped"] == 3 and r["sessions"] == [] and r["controls"] == []
 
     async def up(model, system, user):
-        return '{"requests": [], "done": true, "guide": "g"}', 0.01
+        return '{"requests": [], "done": true, "guide": "g"}', 0.01, 1
     r = await run_arena(up, ["m"], "s", ["roomly"], 1, out=out)
     assert r["dropped"] == 0 and len(r["sessions"]) == 1 and len(r["controls"]) == 2
     r = await run_arena(down, ["m"], "s", ["roomly"], 1, out=out)  # nothing left to run
     assert r["dropped"] == 0 and len(r["sessions"]) == 1
+
+
+def test_agent_cli_output_parsers():
+    from prowl_bench.arena.runner import _codex_out, _opencode_out
+    codex = "\n".join(json.dumps(e) for e in [
+        {"type": "item.completed", "item": {"type": "agent_message", "text": "{}"}},
+        {"type": "turn.completed", "usage": {"output_tokens": 9, "reasoning_output_tokens": 3}}])
+    assert _codex_out(codex) == ("{}", 0.0, 12)
+    oc = "\n".join(json.dumps(e) for e in [
+        {"type": "text", "part": {"text": "{"}}, {"type": "text", "part": {"text": "}"}},
+        {"type": "step_finish", "part": {"tokens": {"output": 5, "reasoning": 2}, "cost": 0.5}}])
+    assert _opencode_out(oc) == ("{}", 0.5, 7)

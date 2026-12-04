@@ -188,14 +188,14 @@ def arena(
     parallel: int = typer.Option(4, "--parallel", min=1),
 ):
     """Agents learn an invented API on a budget, then get graded on unseen tasks (uses the Claude CLI)."""
-    from prowl_bench.arena.runner import claude_cli, run_arena
+    from prowl_bench.arena.runner import any_cli, run_arena
     from prowl_bench.arena.worlds import WORLDS
 
     picked = worlds.split(",")
     unknown = [w for w in picked if w not in WORLDS]
     if unknown:
         raise typer.BadParameter(f"unknown worlds: {', '.join(unknown)}")
-    result = asyncio.run(run_arena(claude_cli, models.split(","), solver, picked, reps, parallel, console.print, out))
+    result = asyncio.run(run_arena(any_cli, models.split(","), solver, picked, reps, parallel, console.print, out))
     if result["dropped"]:
         console.print(f"{result['dropped']} runs dropped. Run the same command again to finish them.")
         raise typer.Exit(1)
