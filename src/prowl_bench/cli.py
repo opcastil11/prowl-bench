@@ -178,6 +178,30 @@ async def _run_benchmark(
         raise typer.Exit(1)
 
 
+@app.command("arena")
+def arena(
+    out: str = typer.Option("arena-results.json", "--out", help="Where to write the full results"),
+    models: str = typer.Option("claude-haiku-5-5,claude-sonnet-5-5,claude-opus-5-5", "--models", help="Learner models"),
+    solver: str = typer.Option("claude-haiku-5-5", "--solver", help="Cheap model that uses each guide"),
+    worlds: str = typer.Option("ferrypay,dockyard,roomly", "--worlds"),
+    reps: int = typer.Option(2, "--reps", min=1),
+    parallel: int = typer.Option(4, "--parallel", min=1),
+):
+    """Agents learn an invented API on a budget, then get graded on unseen tasks (uses the Claude CLI)."""
+    from prowl_bench.arena.runner import claude_cli, run_arena
+    from prowl_bench.arena.worlds import WORLDS
+
+    picked = worlds.split(",")
+    unknown = [w for w in picked if w not in WORLDS]
+    if unknown:
+        raise typer.BadParameter(f"unknown worlds: {', '.join(unknown)}")
+    result = asyncio.run(run_arena(claude_cli, models.split(","), solver, picked, reps, parallel, console.print, out))
+    if result["dropped"]:
+        console.print(f"{result['dropped']} runs dropped. Run the same command again to finish them.")
+        raise typer.Exit(1)
+    console.print(f"wrote {out}")
+
+
 @app.command()
 def templates():
     """List available benchmark templates."""

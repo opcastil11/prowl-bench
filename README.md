@@ -229,6 +229,16 @@ applies the 85 cap for the operational ones a read-only probe cannot observe. Us
 `mcp` to track your own server over time; use `run` to compare against everything
 else in the Prowl catalog.
 
+## Can a model learn an API? — `prowl-bench arena`
+
+A model gets 30 requests to explore an invented API, then writes notes for a cheaper agent. The cheaper agent does new tasks with those notes, and code checks the result. Needs the Claude CLI. An interrupted run resumes from its output file.
+
+```bash
+prowl-bench arena --reps 2 --out arena.json
+```
+
+Pilot (3 models, 3 APIs, 2 runs; small sample): with no notes the cheap agent passed 5 of 36 attempts, with clearer API messages 30, and with notes from Opus 34.
+
 ## Scoring
 
 8 dimensions, weighted for real-world agent efficiency:
