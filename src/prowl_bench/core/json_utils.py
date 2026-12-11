@@ -8,41 +8,75 @@ import re
 log = logging.getLogger("prowl_bench.json")
 
 
-def extract_json(text: str) -> dict | list:
-    """Extract JSON from an LLM response, handling markdown code fences and minor issues."""
-    # Try to find JSON in code fences first
-    match = re.search(r"```(?:json)?\s*\n(.*?)\n```", text, re.DOTALL)
-    candidates = []
-    if match:
-        candidates.append(match.group(1))
-
-    # Find the first { or [
-    for i, ch in enumerate(text):
-        if ch in ("{", "["):
-            depth = 0
-            for j in range(i, len(text)):
-                if text[j] == ch:
-                    depth += 1
-                elif text[j] == ("}" if ch == "{" else "]"):
-                    depth -= 1
-                if depth == 0:
-                    candidates.append(text[i : j + 1])
-                    break
-            break
-
-    # Try each candidate, with repair on failure
-    for raw in candidates:
-        try:
-            return json.loads(raw)
-        except json.JSONDecodeError:
-            pass
-        # Repair: strip trailing commas before } or ]
-        repaired = re.sub(r",\s*([}\]])", r"\1", raw)
-        repaired = repaired.replace("\t", "\\t")
-        try:
-            return json.loads(repaired)
-        except json.JSONDecodeError:
+def _repair_json(raw: str) -> str:
+    """Drop trailing commas and escape raw control characters, both only outside/inside string literals
+    as appropriate: a tab between tokens is valid JSON whitespace and must stay as is."""
+    out, in_str, esc = [], False, False
+    for i, ch in enumerate(raw):
+        if in_str:
+            if esc:
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif ch == '"':
+                in_str = False
+            elif ch in "\n\r\t":
+                ch = {"\n": "\\n", "\r": "\\r", "\t": "\\t"}[ch]
+            out.append(ch)
             continue
+        if ch == '"':
+            in_str = True
+        elif ch == ",":
+            j = i + 1
+            while j < len(raw) and raw[j] in " \t\r\n":
+                j += 1
+            if j < len(raw) and raw[j] in "}]":
+                continue
+        out.append(ch)
+    return "".join(out)
 
-    log.warning("JSON extraction failed. Full response (%d chars): %s", len(text), text[:1000])
-    raise ValueError(f"No JSON found in response: {text[:200]}")
+
+def _json_candidates(text: str) -> list[str]:
+    cands = [m.group(1) for m in re.finditer(r"```(?:json)?\s*\n(.*?)\n```", text, re.DOTALL)]
+    cands.append(text)
+    return cands
+
+
+def _decode_first(raw: str):
+    """Longest JSON object/array in the text, trying every '{'/'[' start, so leading prose such as
+    '[Note] Result: {...}' does not stop the search at the bracketed note."""
+    dec = json.JSONDecoder()
+    best, best_len = None, -1
+    for i, ch in enumerate(raw):
+        if ch not in "{[":
+            continue
+        for attempt in (raw[i:], _repair_json(raw[i:])):
+            try:
+                obj, end = dec.raw_decode(attempt)
+            except (json.JSONDecodeError, RecursionError):
+                continue
+            if isinstance(obj, (dict, list)) and end > best_len:
+                best, best_len = obj, end
+            break
+    if best_len < 0:
+        raise ValueError("no JSON")
+    return best
+
+
+def _extract(text: str):
+    for cand in _json_candidates(text):
+        try:
+            return _decode_first(cand)
+        except ValueError:
+            continue
+    raise ValueError("no JSON")
+
+
+def extract_json(text: str) -> dict | list:
+    """Extract JSON from an LLM response: code fences, leading prose (even bracketed),
+    trailing commas, raw control characters inside strings. Structural tabs are left alone."""
+    try:
+        return _extract(text)
+    except ValueError:
+        log.warning("JSON extraction failed. Full response (%d chars): %s", len(text), text[:1000])
+        raise ValueError(f"No JSON found in response: {text[:200]}") from None

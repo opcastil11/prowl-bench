@@ -37,3 +37,11 @@ def test_json_array():
     text = '[{"name": "test1"}, {"name": "test2"}]'
     result = extract_json(text)
     assert len(result) == 2
+
+
+def test_bracketed_leading_text_and_tab_indented_repair():
+    # issue #4
+    from prowl_bench.core.json_utils import extract_json
+    assert extract_json('[Note] Evaluation completed: {"score": 9}') == {"score": 9}
+    assert extract_json('{\n\t"score": 9,\n}') == {"score": 9}
+    assert extract_json('{"a": "x,}"}') == {"a": "x,}"}
