@@ -18,6 +18,13 @@ class TemplateConfig:
     category_hints: list[str]
 
 
+@dataclass
+class TemplateRunResult:
+    score: NormalizedScore
+    analysis: ServiceAnalysis
+    execution_results: list[BenchmarkExecutionResult]
+
+
 class BaseBenchmarkTemplate(ABC):
     config: TemplateConfig
 
@@ -37,15 +44,17 @@ class BaseBenchmarkTemplate(ABC):
     async def interpret(self, analysis: ServiceAnalysis, results: list[BenchmarkExecutionResult]) -> NormalizedScore:
         ...
 
-    async def run(
+    async def run_full(
         self,
         url: str,
         name: str,
         spec_content: str,
         credential: str | None = None,
         docs_content: str | None = None,
-    ) -> NormalizedScore:
-        """Full pipeline: ANALYZE -> PLAN -> EXECUTE -> INTERPRET."""
+    ) -> TemplateRunResult:
+        """Full pipeline: ANALYZE -> PLAN -> EXECUTE -> INTERPRET, keeping the analysis and the
+        HTTP evidence (submissions and the bot's WAF check need them). Templates are shared
+        singletons, so nothing is stored on self."""
         analysis = await self.analyze(url, name, spec_content, docs_content)
         analysis.service_id = ""
         if not analysis.base_url:
@@ -54,4 +63,15 @@ class BaseBenchmarkTemplate(ABC):
         plan = await self.plan(analysis)
         exec_results = await self.execute(plan, analysis, credential)
         score = await self.interpret(analysis, exec_results)
-        return score
+        return TemplateRunResult(score=score, analysis=analysis, execution_results=list(exec_results or []))
+
+    async def run(
+        self,
+        url: str,
+        name: str,
+        spec_content: str,
+        credential: str | None = None,
+        docs_content: str | None = None,
+    ) -> NormalizedScore:
+        """Score only (kept for callers that do not need the evidence)."""
+        return (await self.run_full(url, name, spec_content, credential, docs_content)).score

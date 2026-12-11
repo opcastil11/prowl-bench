@@ -393,7 +393,8 @@ async def run_benchmark(
     template = get_template(slug)
 
     # Run the template pipeline
-    score = await template.run(url, name, spec_content, credential, docs_content)
+    run = await template.run_full(url, name, spec_content, credential, docs_content)
+    score = run.score
 
     completed_at = datetime.now(timezone.utc).isoformat()
     overall, breakdown = compute_score(score.dimensions)
@@ -403,12 +404,8 @@ async def run_benchmark(
         overall_score=overall, dimensions=score.dimensions, breakdown=breakdown,
         pricing_normalized=score.pricing_normalized,
         issues=score.issues, recommendations=score.recommendations,
-        execution_results=[],  # templates can populate this
-        analysis=ServiceAnalysis(
-            service_id="", service_type="", base_url=url,
-            auth_method="", auth_config={}, endpoints=[], pricing_model={},
-            rate_limits={}, capabilities=[], raw_analysis="",
-        ),
+        execution_results=run.execution_results,
+        analysis=run.analysis,
         raw_interpretation=score.raw_interpretation,
         started_at=started_at, completed_at=completed_at,
         runner_version="0.1.0",
