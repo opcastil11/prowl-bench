@@ -19,8 +19,8 @@ echo "prowl-bench $version"
 ! git rev-parse -q --verify "refs/tags/$tag" >/dev/null || { echo "tag $tag already exists"; exit 1; }
 curl -sf "https://pypi.org/pypi/prowl-bench/$version/json" >/dev/null && { echo "$version already on PyPI"; exit 1; }
 
-uvx ruff check src tests
-uvx ruff format --check src tests
+uv run --extra dev ruff check src tests
+uv run --extra dev ruff format --check src tests
 uv run --extra dev pytest tests -q
 
 rm -rf dist && uv build

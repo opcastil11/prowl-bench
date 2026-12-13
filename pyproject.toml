@@ -32,7 +32,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "pytest-asyncio", "ruff"]
+dev = ["pytest", "pytest-asyncio", "ruff>=0.15,<0.16"]
 # Prowl Design subcommands (`prowl-bench design ...`). Optional because
 # the design feature pulls in mycelio + cryptography; users who only run
 # benchmarks don't need it.
