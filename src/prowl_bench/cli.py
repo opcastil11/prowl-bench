@@ -12,8 +12,7 @@ from rich.table import Table
 
 app = typer.Typer(
     name="prowl-bench",
-    help="Benchmark any API with standardized, multi-LLM scoring. Earn revenue as a provider.",
-    no_args_is_help=True,
+        no_args_is_help=True,
 )
 provide_app = typer.Typer(help="Provider network — benchmark services and earn revenue.")
 bot_app = typer.Typer(help="Autonomous provider bot — auto-claim, benchmark, and submit directives.")
@@ -26,6 +25,26 @@ app.add_typer(bot_app, name="bot")
 app.add_typer(design_app, name="design")
 
 console = Console()
+
+
+def _show_version(value: bool):
+    if value:
+        from prowl_bench import __version__
+
+        print(f"prowl-bench {__version__}")
+        raise typer.Exit()
+
+
+@app.callback()
+def _main(
+    version: bool = typer.Option(
+        False, "--version", "-V", callback=_show_version, is_eager=True, help="Show the version and exit."
+    ),
+):
+    """Measure whether an AI agent can actually use your API or MCP server.
+
+    New here? Run `prowl-bench demo` — no API key needed.
+    """
 
 
 @app.command()
@@ -263,6 +282,69 @@ async def _mcp_check(
         raise typer.Exit(1)
     if not report.reachable:
         raise typer.Exit(1)
+
+
+# Public, unauthenticated MCP servers that answered reliably when chosen. If one
+# goes away the demo still prints the others and marks that row unreachable.
+DEMO_SERVERS = [
+    "https://mcp.deepwiki.com/mcp",
+    "https://docs.mcp.cloudflare.com/mcp",
+    "https://gitmcp.io/docs",
+]
+
+
+@app.command("demo")
+def demo(
+    timeout: float = typer.Option(25.0, "--timeout", help="Per-request timeout in seconds"),
+):
+    """Try prowl-bench in ~30s: score public MCP servers. No API key, no signup."""
+    asyncio.run(_demo(timeout))
+
+
+async def _demo(timeout: float):
+    from prowl_bench.mcp import resolve_endpoint, score_probe
+
+    console.print("\n[bold]prowl-bench demo[/bold] — scoring public MCP servers, no LLM key needed\n")
+    started = time.time()
+
+    async def one(url: str):
+        probe, attempts = await resolve_endpoint(url, timeout=timeout)
+        return score_probe(probe, attempts)
+
+    with console.status("Handshaking with servers..."):
+        reports = await asyncio.gather(*(one(u) for u in DEMO_SERVERS), return_exceptions=True)
+
+    dims: list[str] = []
+    for r in reports:
+        if not isinstance(r, BaseException):
+            dims += [d for d in r.dimensions if d not in dims]
+
+    # Reachability is implied by a row having a score; short headers keep the
+    # table inside an 80-column terminal.
+    dims = [d for d in dims if d != "reachability"]
+    short = {"tool_discovery": "tools", "tool_documentation": "docs", "schema_quality": "schemas",
+             "latency": "latency", "agent_guidance": "guidance"}
+    table = Table(box=None, padding=(0, 1, 0, 1))
+    table.add_column("server", style="bold", no_wrap=True)
+    table.add_column("score", justify="right")
+    for d in dims:
+        table.add_column(short.get(d, d[:8]), justify="right", style="dim")
+    for url, r in zip(DEMO_SERVERS, reports):
+        if isinstance(r, BaseException) or not r.reachable:
+            table.add_row(url, "[red]unreachable[/red]", *["-"] * len(dims))
+            continue
+        color = "green" if r.overall >= 70 else "yellow" if r.overall >= 40 else "red"
+        table.add_row(
+            r.server_name or url,
+            f"[{color}]{r.overall}[/{color}]",
+            *[f"{r.dimensions[d]:.1f}" if d in r.dimensions else "-" for d in dims],
+        )
+    console.print(table)
+
+    console.print(f"\n  [dim]{time.time() - started:.1f}s · no LLM used[/dim]\n")
+    console.print("  Next:")
+    console.print("    prowl-bench mcp <your-mcp-url> --tools  [dim]# full report + findings[/dim]")
+    console.print("    prowl-bench run <your-api-url>          [dim]# LLM-judged (needs a key)[/dim]\n")
 
 
 def _print_mcp_report(report, probe, attempts, show_tools: bool, elapsed: float):

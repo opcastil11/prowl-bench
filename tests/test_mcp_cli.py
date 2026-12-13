@@ -114,3 +114,21 @@ def test_findings_carry_their_fix(stub_resolve):
     stub_resolve(_live(tools=[McpTool(name="mystery")]))
     result = runner.invoke(app, ["mcp", "https://x.example.com/mcp"])
     assert "inputSchema" in result.output
+
+
+def test_demo_scores_every_server_and_survives_a_dead_one(monkeypatch):
+    """`demo` is the first thing a new user runs: one dead server must not sink it."""
+    import prowl_bench.mcp as pkg
+    from prowl_bench.cli import DEMO_SERVERS
+
+    async def fake(url, *, timeout=20.0):
+        if url == DEMO_SERVERS[0]:
+            raise RuntimeError("network down")
+        probe = _live(endpoint=url) if url == DEMO_SERVERS[1] else _dead(endpoint=url)
+        return probe, [probe]
+
+    monkeypatch.setattr(pkg, "resolve_endpoint", fake)
+    result = runner.invoke(app, ["demo"], env={"COLUMNS": "120"})
+    assert result.exit_code == 0
+    assert result.output.count("unreachable") == len(DEMO_SERVERS) - 1
+    assert "demo" in result.output and "no LLM used" in result.output

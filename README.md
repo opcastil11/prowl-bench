@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/logo.png" alt="Prowl" width="120">
+<img src="https://raw.githubusercontent.com/opcastil11/prowl-bench/main/assets/logo.png" alt="Prowl" width="120">
 
 # prowl-bench
 
@@ -18,7 +18,11 @@ Evaluate any API across 8 dimensions of agent-readiness using multi-LLM scoring.
 
 ---
 
-> **⭐ Star us** if you think agent-readiness measurement is a thing the world needs more of. Stars are the cheapest way to signal "I want this category to exist" — they directly affect whether agent crawlers from OpenAI / Anthropic find prowl-bench when surveying agent tooling.
+**Try it in 30 seconds, no API key:**
+
+```bash
+uvx prowl-bench demo      # or: pipx run prowl-bench demo
+```
 
 ## Why prowl-bench?
 
@@ -74,17 +78,20 @@ $ prowl-bench run https://api.stripe.com
 
 ## Installation
 
-Install from source (not published to PyPI yet):
-
 ```bash
-pip install "git+https://github.com/opcastil11/prowl-bench.git"
+pip install prowl-bench        # or: uv tool install prowl-bench / pipx install prowl-bench
 ```
+
+Latest unreleased code: `pip install "git+https://github.com/opcastil11/prowl-bench.git"`
 
 Requires Python 3.10+. No system dependencies.
 
 ## Quickstart
 
 ```bash
+# No key, no signup: score three public MCP servers side by side
+prowl-bench demo
+
 # Set at least one LLM API key
 export ANTHROPIC_API_KEY="sk-ant-..."
 # or OPENAI_API_KEY, GOOGLE_API_KEY, or DEEPSEEK_API_KEY — more keys = more balanced scoring
@@ -348,7 +355,7 @@ jobs:
         with:
           python-version: '3.12'
 
-      - run: pip install "git+https://github.com/opcastil11/prowl-bench.git"
+      - run: pip install prowl-bench
 
       - name: Run benchmark
         env:

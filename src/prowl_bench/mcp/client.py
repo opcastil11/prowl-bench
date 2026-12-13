@@ -37,6 +37,7 @@ from urllib.parse import urlparse, urlunparse
 
 import httpx
 
+from prowl_bench import __version__
 from prowl_bench.sandbox.url_validator import SandboxViolation, validate_url
 
 log = logging.getLogger("prowl_bench.mcp")
@@ -44,7 +45,7 @@ log = logging.getLogger("prowl_bench.mcp")
 # The version we advertise. Servers reply with the version they chose; we echo
 # it back in MCP-Protocol-Version on later requests, per the 2025-06-18 spec.
 CLIENT_PROTOCOL_VERSION = "2025-06-18"
-CLIENT_INFO = {"name": "prowl-bench", "version": "0.2.0"}
+CLIENT_INFO = {"name": "prowl-bench", "version": __version__}
 
 # streamable-http requires the client to accept both response framings.
 ACCEPT = "application/json, text/event-stream"
