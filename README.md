@@ -21,7 +21,10 @@ Evaluate any API across 8 dimensions of agent-readiness using multi-LLM scoring.
 
 ```bash
 uvx prowl-bench demo      # or: pipx run prowl-bench demo
+uvx prowl-bench ui        # the same, in your browser
 ```
+
+<p align="center"><img src="https://raw.githubusercontent.com/opcastil11/prowl-bench/main/docs/img/ui-leaderboard.png" alt="prowl-bench ui: a leaderboard of MCP servers scored on your machine" width="760"></p>
 
 ## Why prowl-bench?
 
@@ -114,6 +117,9 @@ prowl-bench run https://api.example.com --min-score 70
 
 # Got an MCP server? This one needs no LLM key at all.
 prowl-bench mcp https://mcp.example.com/mcp
+
+# Same check in a local web UI: scorecard, leaderboard, README badge, CI command
+prowl-bench ui
 ```
 
 ## How It Works
@@ -179,6 +185,15 @@ Scores an MCP server's agent-readiness **without an LLM key**. It handshakes
 (`initialize` → `notifications/initialized` → `tools/list`) and grades what can
 be counted: input schemas, tool descriptions, per-property docs, handshake
 latency, and whether the server sends `instructions`.
+
+Prefer a browser? `prowl-bench ui` serves the same check at
+`http://127.0.0.1:8765`: paste a URL, see each dimension, every finding with
+its fix, and the tools an agent sees. Servers you score stack into a
+leaderboard, and each card gives you a badge for your README and the exact
+`--min-score` command for CI. It binds to loopback only and needs nothing
+beyond `pip install prowl-bench`.
+
+<p align="center"><img src="https://raw.githubusercontent.com/opcastil11/prowl-bench/main/docs/img/ui-scorecard.png" alt="prowl-bench ui scorecard for a public MCP server" width="680"></p>
 
 ```bash
 prowl-bench mcp https://mcp.example.com/mcp
