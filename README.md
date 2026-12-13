@@ -10,7 +10,6 @@ Evaluate any API across 8 dimensions of agent-readiness using multi-LLM scoring.
 
 [![Python](https://img.shields.io/badge/python-3.10%2B-%2334D058)](https://www.python.org/downloads/)
 [![License](https://img.shields.io/github/license/opcastil11/prowl-bench?color=%2334D058)](https://github.com/opcastil11/prowl-bench/blob/main/LICENSE)
-[![Tests](https://img.shields.io/github/actions/workflow/status/opcastil11/prowl-bench/ci.yml?label=tests&color=%2334D058)](https://github.com/opcastil11/prowl-bench/actions)
 
 [Installation](#installation) | [Quickstart](#quickstart) | [How It Works](#how-it-works) | [Templates](#templates) | [Scoring](#scoring) | [Provider Network](#provider-network----earn-revenue) | [What is ASO?](https://prowlrank.com/blog/what-is-agent-search-optimization) | [prowlrank.com](https://prowlrank.com)
 
