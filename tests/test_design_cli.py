@@ -5,8 +5,10 @@ signing, encoding) is covered exhaustively in the mycelio test suite.
 What this file proves is just that the Typer wiring + CLI ergonomics
 work end-to-end on a real spec.
 """
+
 from __future__ import annotations
 
+import importlib.util
 import json
 import re
 from pathlib import Path
@@ -18,15 +20,16 @@ from prowl_bench.cli import app
 
 runner = CliRunner()
 
+# `design manifest` needs mycelio, which is not on PyPI yet, so CI cannot install it.
+needs_mycelio = pytest.mark.skipif(importlib.util.find_spec("mycelio") is None, reason="mycelio not installed")
+
 
 def _petstore_spec() -> dict:
     return {
         "openapi": "3.0.0",
         "info": {"title": "Petstore", "version": "1.0"},
         "servers": [{"url": "https://petstore.example.com/v1"}],
-        "components": {
-            "securitySchemes": {"bearer": {"type": "http", "scheme": "bearer"}}
-        },
+        "components": {"securitySchemes": {"bearer": {"type": "http", "scheme": "bearer"}}},
         "paths": {
             "/pets": {
                 "get": {"operationId": "listPets"},
@@ -54,6 +57,7 @@ def test_design_manifest_help_lists_command():
     assert "manifest" in result.stdout.lower()
 
 
+@needs_mycelio
 def test_design_manifest_generates_unsigned_file(tmp_path):
     """End-to-end: read OpenAPI, write unsigned manifest binary, succeed."""
     spec = _write_spec(tmp_path)
@@ -74,6 +78,7 @@ def test_design_manifest_generates_unsigned_file(tmp_path):
     assert seed_file.stat().st_size == 32  # Ed25519 seed is exactly 32 bytes
 
 
+@needs_mycelio
 def test_design_manifest_rejects_invalid_vendor_pubkey(tmp_path):
     spec = _write_spec(tmp_path)
     result = runner.invoke(
@@ -84,6 +89,7 @@ def test_design_manifest_rejects_invalid_vendor_pubkey(tmp_path):
     assert "hex" in result.stdout.lower()
 
 
+@needs_mycelio
 def test_design_manifest_rejects_wrong_pubkey_length(tmp_path):
     spec = _write_spec(tmp_path)
     # 16 bytes of hex = 32 chars, too short for an Ed25519 pubkey
@@ -95,6 +101,7 @@ def test_design_manifest_rejects_wrong_pubkey_length(tmp_path):
     assert "32 bytes" in result.stdout
 
 
+@needs_mycelio
 def test_design_manifest_sign_with_real_vendor_pubkey_is_rejected(tmp_path):
     """--sign only works with the generated ephemeral key (we don't have the
     seed for a user-provided pubkey)."""
@@ -102,8 +109,11 @@ def test_design_manifest_sign_with_real_vendor_pubkey_is_rejected(tmp_path):
     result = runner.invoke(
         app,
         [
-            "design", "manifest", str(spec),
-            "--vendor-pubkey", "00" * 32,
+            "design",
+            "manifest",
+            str(spec),
+            "--vendor-pubkey",
+            "00" * 32,
             "--sign",
         ],
     )
@@ -111,6 +121,7 @@ def test_design_manifest_sign_with_real_vendor_pubkey_is_rejected(tmp_path):
     assert "ephemeral" in result.stdout.lower()
 
 
+@needs_mycelio
 def test_design_manifest_sign_mode_emits_larger_payload(tmp_path):
     """Signed output should include the 64-byte vendor signature on top
     of the unsigned core, so it's strictly larger."""
@@ -128,6 +139,7 @@ def test_design_manifest_sign_mode_emits_larger_payload(tmp_path):
     assert 64 <= delta <= 80, f"unexpected sig overhead: {delta} bytes"
 
 
+@needs_mycelio
 def test_design_manifest_outputs_summary_table(tmp_path):
     """Summary table should include the key fields so users can sanity-check
     the generated manifest at a glance."""
@@ -212,8 +224,11 @@ def test_design_review_cloud_posts_to_endpoint(tmp_path, monkeypatch):
                 "duration_ms": 3200,
                 "overall": 7.4,
                 "dimensions": {
-                    "parseability": 8.2, "auth_simplicity": 9.0,
-                    "error_clarity": 7.1, "schema_gotchas": 6.8, "token_bloat": 5.4,
+                    "parseability": 8.2,
+                    "auth_simplicity": 9.0,
+                    "error_clarity": 7.1,
+                    "schema_gotchas": 6.8,
+                    "token_bloat": 5.4,
                 },
                 "suggestions": [
                     {"tag": "BODY", "op": "POST /pets", "title": "Tighten request shape", "token_savings_pct": 12},
@@ -224,10 +239,13 @@ def test_design_review_cloud_posts_to_endpoint(tmp_path, monkeypatch):
     class FakeClient:
         def __init__(self, *a, **k):
             pass
+
         def __enter__(self):
             return self
+
         def __exit__(self, *a):
             return False
+
         def post(self, url, headers=None, json=None):
             captured["url"] = url
             captured["headers"] = headers
@@ -235,6 +253,7 @@ def test_design_review_cloud_posts_to_endpoint(tmp_path, monkeypatch):
             return FakeResponse()
 
     import httpx as _httpx
+
     monkeypatch.setattr(_httpx, "Client", FakeClient)
 
     result = runner.invoke(
@@ -258,16 +277,25 @@ def test_design_review_cloud_402_shows_friendly_message(tmp_path, monkeypatch):
         is_success = False
         headers = {"content-type": "application/json"}
         text = ""
+
         def json(self):
             return {"accepts": [{"maxAmountRequired": "20000"}]}
 
     class FakeClient:
-        def __init__(self, *a, **k): pass
-        def __enter__(self): return self
-        def __exit__(self, *a): return False
-        def post(self, *a, **k): return FakeResponse()
+        def __init__(self, *a, **k):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def post(self, *a, **k):
+            return FakeResponse()
 
     import httpx as _httpx
+
     monkeypatch.setattr(_httpx, "Client", FakeClient)
 
     result = runner.invoke(app, ["design", "review", str(spec), "--cloud"])
@@ -298,14 +326,21 @@ def test_design_test_local_probes_url(monkeypatch):
         content = b'{"ok": true}'
 
     class FakeClient:
-        def __init__(self, *a, **k): pass
-        def __enter__(self): return self
-        def __exit__(self, *a): return False
+        def __init__(self, *a, **k):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
         def request(self, method, url):
             self.last = (method, url)
             return FakeResponse()
 
     import httpx as _httpx
+
     monkeypatch.setattr(_httpx, "Client", FakeClient)
 
     result = runner.invoke(app, ["design", "test", "https://api.example/ping"])
@@ -328,13 +363,23 @@ def test_design_test_cloud_requires_spec(monkeypatch):
         content = b""
 
     class FakeClient:
-        def __init__(self, *a, **k): pass
-        def __enter__(self): return self
-        def __exit__(self, *a): return False
-        def request(self, *a, **k): return FakeResponse()
-        def post(self, *a, **k): return FakeResponse()
+        def __init__(self, *a, **k):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def request(self, *a, **k):
+            return FakeResponse()
+
+        def post(self, *a, **k):
+            return FakeResponse()
 
     import httpx as _httpx
+
     monkeypatch.setattr(_httpx, "Client", FakeClient)
 
     result = runner.invoke(app, ["design", "test", "https://api.example/x", "--cloud"])

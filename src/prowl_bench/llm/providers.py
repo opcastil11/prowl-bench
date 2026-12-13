@@ -1,4 +1,5 @@
 """LLM provider clients — Claude, OpenAI, Gemini, DeepSeek, Claude CLI fallback."""
+
 from __future__ import annotations
 
 import httpx
@@ -35,8 +36,13 @@ async def call_claude_cli(system_prompt: str, user_message: str) -> str:
 
     prompt = f"{system_prompt}\n\n{user_message}"
     proc = await asyncio.create_subprocess_exec(
-        claude_bin, "--print", "--model", CLAUDE_MODEL, prompt,
-        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+        claude_bin,
+        "--print",
+        "--model",
+        CLAUDE_MODEL,
+        prompt,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
     )
     stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=120.0)
     if proc.returncode != 0:
@@ -56,7 +62,8 @@ async def call_claude_api(system_prompt: str, user_message: str, max_tokens: int
                 "content-type": "application/json",
             },
             json={
-                "model": CLAUDE_MODEL, "max_tokens": max_tokens,
+                "model": CLAUDE_MODEL,
+                "max_tokens": max_tokens,
                 "system": system_prompt,
                 "messages": [{"role": "user", "content": user_message}],
             },
@@ -77,7 +84,8 @@ async def call_openai_api(system_prompt: str, user_message: str, max_tokens: int
             "https://api.openai.com/v1/chat/completions",
             headers={"Authorization": f"Bearer {cfg.openai_api_key}", "Content-Type": "application/json"},
             json={
-                "model": OPENAI_MODEL, "max_tokens": max_tokens,
+                "model": OPENAI_MODEL,
+                "max_tokens": max_tokens,
                 "messages": [
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_message},
@@ -100,7 +108,8 @@ async def call_deepseek_api(system_prompt: str, user_message: str, max_tokens: i
             f"{cfg.deepseek_base_url.rstrip('/')}/chat/completions",
             headers={"Authorization": f"Bearer {cfg.deepseek_api_key}", "Content-Type": "application/json"},
             json={
-                "model": cfg.deepseek_model, "max_tokens": max_tokens,
+                "model": cfg.deepseek_model,
+                "max_tokens": max_tokens,
                 "messages": [
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_message},

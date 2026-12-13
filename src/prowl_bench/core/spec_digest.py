@@ -10,6 +10,7 @@ So the part that decides the URLs is extracted deterministically and goes
 first, whatever the spec's length. The declared chain then checks the plan:
 endpoints are resolved against what the spec lists, never guessed.
 """
+
 from __future__ import annotations
 
 import json
@@ -39,6 +40,7 @@ def parse_spec(text: str | None) -> dict | None:
     if obj is None:
         try:
             import yaml
+
             obj = yaml.safe_load(text)
         except Exception:  # pyyaml is optional
             return None
@@ -162,7 +164,7 @@ def resolve_endpoint(endpoint: str, paths: list[str], base_path: str = "") -> st
     base_path = base_path.rstrip("/")
     candidates = [path]
     if base_path and path.startswith(base_path + "/"):
-        candidates.append(path[len(base_path):])
+        candidates.append(path[len(base_path) :])
 
     for candidate in reversed(candidates):
         if any(_path_regex(p).match(candidate) for p in paths):
@@ -171,7 +173,7 @@ def resolve_endpoint(endpoint: str, paths: list[str], base_path: str = "") -> st
     for candidate in reversed(candidates):
         hits = [p for p in paths if _path_regex(_stem(p)).match(_stem(candidate))]
         if len(hits) == 1:
-            suffix = hits[0][len(_stem(hits[0])):]
+            suffix = hits[0][len(_stem(hits[0])) :]
             return _stem(candidate) + suffix + sep + query
     return None
 

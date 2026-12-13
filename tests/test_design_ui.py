@@ -3,13 +3,13 @@
 Covers CLI wiring, port discovery, UI bundle presence, and an actual
 serve-and-fetch round trip.
 """
+
 from __future__ import annotations
 
 import socket
 import threading
 import time
 import urllib.request
-from pathlib import Path
 
 import pytest
 from typer.testing import CliRunner

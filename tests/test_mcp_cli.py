@@ -4,6 +4,7 @@ The scoring itself is covered in test_mcp_conformance.py; what this file proves
 is the CLI contract — exit codes, JSON shape, and that a failed resolution is
 reported rather than silently succeeding.
 """
+
 from __future__ import annotations
 
 import json
@@ -19,30 +20,46 @@ runner = CliRunner()
 
 def _live(endpoint="https://x.example.com/mcp", tools=None):
     return McpProbe(
-        endpoint=endpoint, ok=True, status="live", http_status=200,
-        protocol_version="2025-06-18", server_name="demo", server_version="1.0.0",
-        instructions="Use me.", framing="json", latency_ms=180,
-        tools=tools if tools is not None else [
-            McpTool(name="search", description="Search the corpus and rank matches.",
-                    input_schema={"type": "object", "properties": {
-                        "q": {"type": "string", "description": "The query."}}}),
+        endpoint=endpoint,
+        ok=True,
+        status="live",
+        http_status=200,
+        protocol_version="2025-06-18",
+        server_name="demo",
+        server_version="1.0.0",
+        instructions="Use me.",
+        framing="json",
+        latency_ms=180,
+        tools=tools
+        if tools is not None
+        else [
+            McpTool(
+                name="search",
+                description="Search the corpus and rank matches.",
+                input_schema={"type": "object", "properties": {"q": {"type": "string", "description": "The query."}}},
+            ),
         ],
     )
 
 
 def _dead(endpoint="https://x.example.com"):
-    return McpProbe(endpoint=endpoint, ok=False, status="dead",
-                    http_status=404, error="initialize: HTTP 404", latency_ms=90)
+    return McpProbe(
+        endpoint=endpoint, ok=False, status="dead", http_status=404, error="initialize: HTTP 404", latency_ms=90
+    )
 
 
 @pytest.fixture
 def stub_resolve(monkeypatch):
     """Patch where the CLI looks it up, not where it is defined."""
+
     def _install(best, attempts=None):
         async def fake(url, *, timeout=20.0):
             return best, attempts or [best]
+
         import prowl_bench.mcp as pkg
+
         monkeypatch.setattr(pkg, "resolve_endpoint", fake)
+
     return _install
 
 
@@ -101,10 +118,14 @@ def test_resolution_chain_is_shown_when_it_took_more_than_one_try(stub_resolve):
 
 
 def test_tools_flag_lists_every_tool(stub_resolve):
-    stub_resolve(_live(tools=[
-        McpTool(name="alpha", description="Does alpha things properly."),
-        McpTool(name="beta"),
-    ]))
+    stub_resolve(
+        _live(
+            tools=[
+                McpTool(name="alpha", description="Does alpha things properly."),
+                McpTool(name="beta"),
+            ]
+        )
+    )
     result = runner.invoke(app, ["mcp", "https://x.example.com/mcp", "--tools"])
     assert "alpha" in result.output and "beta" in result.output
     assert "no schema" in result.output

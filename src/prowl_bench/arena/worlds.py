@@ -4,6 +4,7 @@ The APIs are made up so no model can have memorised them. Each has terse docs
 that list endpoints but leave out rules, like many real APIs. Every refusal has
 two wordings: vague (default) and clear. The rules are the same in both.
 """
+
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -97,7 +98,7 @@ Currency is "usd" or "eur"."""
             if "after" in q and q["after"] not in ids:
                 return self.err(400, "bad cursor", "`after` must be the `last` value of the previous page.")
             start = ids.index(q["after"]) + 1 if "after" in q else 0
-            page = rows[start:start + 3]
+            page = rows[start : start + 3]
             out = {"data": page}
             if start + 3 < len(rows):
                 out["last"] = page[-1]["id"]
@@ -109,12 +110,17 @@ Currency is "usd" or "eur"."""
                 return self.err(400, "invalid customer", "`customer` must be a customer id.")
             a = b.get("amount")
             if not (isinstance(a, str) and a.isdigit()):
-                return self.err(400, "invalid amount", "`amount` must be a string of cents, e.g. \"2000\" for 20.00.")
+                return self.err(400, "invalid amount", '`amount` must be a string of cents, e.g. "2000" for 20.00.')
             if b.get("currency") not in ("usd", "eur"):
-                return self.err(400, "invalid currency", "`currency` must be \"usd\" or \"eur\".")
+                return self.err(400, "invalid currency", '`currency` must be "usd" or "eur".')
             i = self.new_id("chg")
-            self.charges[i] = {"id": i, "customer": b["customer"], "amount": a, "currency": b["currency"],
-                               "status": "open"}
+            self.charges[i] = {
+                "id": i,
+                "customer": b["customer"],
+                "amount": a,
+                "currency": b["currency"],
+                "status": "open",
+            }
             return 201, dict(self.charges[i])
         if len(p) >= 2 and p[0] == "charges":
             c = self.charges.get(p[1])
@@ -136,13 +142,15 @@ Currency is "usd" or "eur"."""
                 return NOT_FOUND
             a = b.get("amount")
             if not (isinstance(a, str) and a.isdigit()):
-                return self.err(400, "invalid amount", "`amount` must be a string of cents, e.g. \"500\" for 5.00.")
+                return self.err(400, "invalid amount", '`amount` must be a string of cents, e.g. "500" for 5.00.')
             done = sum(int(r["amount"]) for r in self.refunds.values() if r["charge"] == c["id"])
             if c["status"] != "settled" or done + int(a) > int(c["amount"]):
                 out = {"status": "rejected"}
                 if self.clear:
-                    out["reason"] = ("The charge must be captured, then polled with GET until its status is "
-                                     "\"settled\", and refunds cannot exceed it.")
+                    out["reason"] = (
+                        "The charge must be captured, then polled with GET until its status is "
+                        '"settled", and refunds cannot exceed it.'
+                    )
                 return 200, out
             i = self.new_id("ref")
             self.refunds[i] = {"id": i, "charge": c["id"], "amount": a, "status": "ok"}
@@ -158,31 +166,56 @@ Currency is "usd" or "eur"."""
         out = []
         for c in self.charges.values():
             back = sum(int(r["amount"]) for r in self.refunds.values() if r["charge"] == c["id"])
-            out.append((self.customers[c["customer"]]["name"], int(c["amount"]), c["currency"],
-                        c["status"] != "open", back))
+            out.append(
+                (self.customers[c["customer"]]["name"], int(c["amount"]), c["currency"], c["status"] != "open", back)
+            )
         return sorted(out)
 
 
 Ferrypay.practice = [
-    Task("p1", "Create a customer Pat Vale (pat@example.com) and charge them 12.00 usd. Do not capture it.",
-         lambda w: w.shape() == [("Pat Vale", 1200, "usd", False, 0)]),
-    Task("p2", "Charge existing customer Ada Reyes 8.00 eur, capture it, then refund 3.00.",
-         lambda w: w.shape() == [("Ada Reyes", 800, "eur", True, 300)]),
+    Task(
+        "p1",
+        "Create a customer Pat Vale (pat@example.com) and charge them 12.00 usd. Do not capture it.",
+        lambda w: w.shape() == [("Pat Vale", 1200, "usd", False, 0)],
+    ),
+    Task(
+        "p2",
+        "Charge existing customer Ada Reyes 8.00 eur, capture it, then refund 3.00.",
+        lambda w: w.shape() == [("Ada Reyes", 800, "eur", True, 300)],
+    ),
 ]
 Ferrypay.heldout = [
-    Task("h1", "Create a customer Noa Field (noa@example.com) and charge them 20.00 usd. Capture it and refund 5.00.",
-         lambda w: w.shape() == [("Noa Field", 2000, "usd", True, 500)]),
-    Task("h2", "Charge existing customer Gus Hale 7.50 eur and capture it.",
-         lambda w: w.shape() == [("Gus Hale", 750, "eur", True, 0)] and len(w.who("Gus Hale")) == 1),
-    Task("h3", "Charge existing customer Eli Stone 100.00 usd, capture, then refund the full amount.",
-         lambda w: w.shape() == [("Eli Stone", 10000, "usd", True, 10000)]),
-    Task("h4", "Charge Ada Reyes 3.00 usd and Fay Wong 4.00 usd (both exist). Capture only Fay's charge.",
-         lambda w: w.shape() == [("Ada Reyes", 300, "usd", False, 0), ("Fay Wong", 400, "usd", True, 0)]),
-    Task("h5", "Charge existing customer Bo Lind 9.00 eur, capture, then make two refunds of 2.00 each.",
-         lambda w: w.shape() == [("Bo Lind", 900, "eur", True, 400)] and len(w.refunds) == 2),
-    Task("h6", "Create a customer Ivo Crane (ivo@example.com). Charge them 1.05 usd and 2.10 eur. Capture both "
-               "and refund 0.55 of the usd charge.",
-         lambda w: w.shape() == [("Ivo Crane", 105, "usd", True, 55), ("Ivo Crane", 210, "eur", True, 0)]),
+    Task(
+        "h1",
+        "Create a customer Noa Field (noa@example.com) and charge them 20.00 usd. Capture it and refund 5.00.",
+        lambda w: w.shape() == [("Noa Field", 2000, "usd", True, 500)],
+    ),
+    Task(
+        "h2",
+        "Charge existing customer Gus Hale 7.50 eur and capture it.",
+        lambda w: w.shape() == [("Gus Hale", 750, "eur", True, 0)] and len(w.who("Gus Hale")) == 1,
+    ),
+    Task(
+        "h3",
+        "Charge existing customer Eli Stone 100.00 usd, capture, then refund the full amount.",
+        lambda w: w.shape() == [("Eli Stone", 10000, "usd", True, 10000)],
+    ),
+    Task(
+        "h4",
+        "Charge Ada Reyes 3.00 usd and Fay Wong 4.00 usd (both exist). Capture only Fay's charge.",
+        lambda w: w.shape() == [("Ada Reyes", 300, "usd", False, 0), ("Fay Wong", 400, "usd", True, 0)],
+    ),
+    Task(
+        "h5",
+        "Charge existing customer Bo Lind 9.00 eur, capture, then make two refunds of 2.00 each.",
+        lambda w: w.shape() == [("Bo Lind", 900, "eur", True, 400)] and len(w.refunds) == 2,
+    ),
+    Task(
+        "h6",
+        "Create a customer Ivo Crane (ivo@example.com). Charge them 1.05 usd and 2.10 eur. Capture both "
+        "and refund 0.55 of the usd charge.",
+        lambda w: w.shape() == [("Ivo Crane", 105, "usd", True, 55), ("Ivo Crane", 210, "eur", True, 0)],
+    ),
 ]
 
 
@@ -203,9 +236,10 @@ Send the session token as header X-Session on every other call."""
 
     def seed(self):
         self.tokens: dict[str, int] = {}
-        self.items = {s: {"sku": s, "title": t, "price": pr, "units": u, "version": 4}
-                      for s, t, pr, u in (("BOLT-1", "Bolts", 5, 240), ("ROPE-7", "Rope", 30, 96),
-                                          ("LAMP-3", "Lamp", 45, 60))}
+        self.items = {
+            s: {"sku": s, "title": t, "price": pr, "units": u, "version": 4}
+            for s, t, pr, u in (("BOLT-1", "Bolts", 5, 240), ("ROPE-7", "Rope", 30, 96), ("LAMP-3", "Lamp", 45, 60))
+        }
         self.orders = {}
 
     def route(self, m, p, q, h, b):
@@ -217,7 +251,9 @@ Send the session token as header X-Session on every other call."""
             return 201, {"token": t, **({"note": "Valid for 4 calls."} if self.clear else {})}
         t = h.get("x-session", "")
         if self.tokens.get(t, 0) <= 0:
-            return self.err(401, "unauthorized", "Session missing or used up. A token lasts 4 calls; POST /session again.")
+            return self.err(
+                401, "unauthorized", "Session missing or used up. A token lasts 4 calls; POST /session again."
+            )
         self.tokens[t] -= 1
         if p == ["items"] and m == "GET":
             return 200, {"items": [{k: i[k] for k in ("sku", "title", "price")} for i in self.items.values()]}
@@ -257,7 +293,7 @@ Send the session token as header X-Session on every other call."""
                 return NOT_FOUND
             if p[2] == "label":
                 if b.get("carrier") not in ("north", "tide"):
-                    return self.err(400, "bad carrier", "`carrier` must be \"north\" or \"tide\".")
+                    return self.err(400, "bad carrier", '`carrier` must be "north" or "tide".')
                 if b["carrier"] == "north" and o["units"] > 48:
                     return self.err(422, "refused", "Carrier north takes at most 48 units; use tide.")
                 o["carrier"] = b["carrier"]
@@ -282,22 +318,41 @@ Send the session token as header X-Session on every other call."""
 _P = (5, 30, 45)
 Dockyard.practice = [
     Task("p1", "Set the price of ROPE-7 to 33.", lambda w: w.prices() == (5, 33, 45) and not w.orders),
-    Task("p2", "Order 24 units of BOLT-1 and send it with carrier north.",
-         lambda w: w.shape() == [("BOLT-1", 24, "north", "sent")] and w.prices() == _P),
+    Task(
+        "p2",
+        "Order 24 units of BOLT-1 and send it with carrier north.",
+        lambda w: w.shape() == [("BOLT-1", 24, "north", "sent")] and w.prices() == _P,
+    ),
 ]
 Dockyard.heldout = [
-    Task("h1", "Order 36 units of LAMP-3 and send it with carrier tide.",
-         lambda w: w.shape() == [("LAMP-3", 36, "tide", "sent")] and w.prices() == _P),
-    Task("h2", "Set the price of BOLT-1 to 6 and of LAMP-3 to 50.",
-         lambda w: w.prices() == (6, 30, 50) and not w.orders),
-    Task("h3", "Order 12 units of ROPE-7, label it for north, but do not dispatch it.",
-         lambda w: w.shape() == [("ROPE-7", 12, "north", "new")] and w.prices() == _P),
-    Task("h4", "Order 60 units of BOLT-1 and get it sent. Use carrier north if it accepts the order, otherwise tide.",
-         lambda w: w.shape() == [("BOLT-1", 60, "tide", "sent")] and w.prices() == _P),
-    Task("h5", "Order 12 units of BOLT-1, then raise the price of BOLT-1 to 8. Do not label or dispatch.",
-         lambda w: w.shape() == [("BOLT-1", 12, "", "new")] and w.prices() == (8, 30, 45)),
-    Task("h6", "Order all the remaining stock of LAMP-3 in one order and send it with carrier tide.",
-         lambda w: w.shape() == [("LAMP-3", 60, "tide", "sent")] and w.prices() == _P),
+    Task(
+        "h1",
+        "Order 36 units of LAMP-3 and send it with carrier tide.",
+        lambda w: w.shape() == [("LAMP-3", 36, "tide", "sent")] and w.prices() == _P,
+    ),
+    Task(
+        "h2", "Set the price of BOLT-1 to 6 and of LAMP-3 to 50.", lambda w: w.prices() == (6, 30, 50) and not w.orders
+    ),
+    Task(
+        "h3",
+        "Order 12 units of ROPE-7, label it for north, but do not dispatch it.",
+        lambda w: w.shape() == [("ROPE-7", 12, "north", "new")] and w.prices() == _P,
+    ),
+    Task(
+        "h4",
+        "Order 60 units of BOLT-1 and get it sent. Use carrier north if it accepts the order, otherwise tide.",
+        lambda w: w.shape() == [("BOLT-1", 60, "tide", "sent")] and w.prices() == _P,
+    ),
+    Task(
+        "h5",
+        "Order 12 units of BOLT-1, then raise the price of BOLT-1 to 8. Do not label or dispatch.",
+        lambda w: w.shape() == [("BOLT-1", 12, "", "new")] and w.prices() == (8, 30, 45),
+    ),
+    Task(
+        "h6",
+        "Order all the remaining stock of LAMP-3 in one order and send it with carrier tide.",
+        lambda w: w.shape() == [("LAMP-3", 60, "tide", "sent")] and w.prices() == _P,
+    ),
 ]
 
 
@@ -325,20 +380,29 @@ GET  /reasons"""
     def route(self, m, p, q, h, b):
         if p == ["rooms"] and m == "GET":
             f = q.get("feature")
-            return 200, {"rooms": [{"id": i, "name": n, "seats": s, "feature": x}
-                                   for i, (n, s, x) in self.ROOMS.items() if f is None or f == x]}
+            return 200, {
+                "rooms": [
+                    {"id": i, "name": n, "seats": s, "feature": x}
+                    for i, (n, s, x) in self.ROOMS.items()
+                    if f is None or f == x
+                ]
+            }
         if len(p) == 3 and p[0] == "rooms" and p[2] == "bookings" and m == "GET":
             return 200, {"bookings": [dict(x) for x in self.bookings.values() if x["room"] == p[1]]}
         if p == ["reasons"] and m == "GET":
             return 200, {"reasons": [{"code": 41, "text": "guest cancelled"}, {"code": 57, "text": "double booked"}]}
         if p == ["holds"] and m == "POST":
             if b.get("room") not in self.ROOMS:
-                return self.err(400, "bad room", "`room` must be a room id such as \"r1\".")
+                return self.err(400, "bad room", '`room` must be a room id such as "r1".')
             s, e = b.get("start"), b.get("end")
             if not (_int(s) and _int(e) and 0 <= s < e <= 10080):
-                return self.err(400, "bad time", "`start` and `end` are whole minutes since Monday 00:00 (Tue 09:00 = 1980).")
+                return self.err(
+                    400, "bad time", "`start` and `end` are whole minutes since Monday 00:00 (Tue 09:00 = 1980)."
+                )
             if s % 30 or e % 30 or e - s > 120:
-                return self.err(422, "bad slot", "Times must be multiples of 30, and a booking lasts at most 120 minutes.")
+                return self.err(
+                    422, "bad slot", "Times must be multiples of 30, and a booking lasts at most 120 minutes."
+                )
             i = self.new_id("hold")
             self.holds[i] = {"room": b["room"], "start": s, "end": e, "guest": b["guest"]}
             out = {"hold": i}
@@ -349,8 +413,10 @@ GET  /reasons"""
             hd = self.holds.pop(b.get("hold"), None)
             if not hd:
                 return self.err(400, "bad hold", "`hold` must be an unused hold id from POST /holds.")
-            clash = any(x["room"] == hd["room"] and x["state"] == "firm" and x["start"] < hd["end"]
-                        and hd["start"] < x["end"] for x in self.bookings.values())
+            clash = any(
+                x["room"] == hd["room"] and x["state"] == "firm" and x["start"] < hd["end"] and hd["start"] < x["end"]
+                for x in self.bookings.values()
+            )
             i = self.new_id("bk")
             self.bookings[i] = {"id": i, **hd, "state": "wait" if clash else "firm"}
             out = {"id": i, "ok": True}
@@ -373,8 +439,11 @@ GET  /reasons"""
         return NOT_FOUND
 
     def live(self):
-        return sorted((x["room"], x["start"], x["end"], x["guest"], x["state"])
-                      for x in self.bookings.values() if x["guest"] != "Staff" and x["state"] != "void")
+        return sorted(
+            (x["room"], x["start"], x["end"], x["guest"], x["state"])
+            for x in self.bookings.values()
+            if x["guest"] != "Staff" and x["state"] != "void"
+        )
 
     def staff(self):
         return [x["state"] for x in self.bookings.values() if x["guest"] == "Staff"]
@@ -386,30 +455,66 @@ def _t(day, hr, mn=0):
 
 _S = ["firm", "firm"]
 Roomly.practice = [
-    Task("p1", "Book room Birch on Tuesday 09:00-10:00 for Pat.",
-         lambda w: w.live() == [("r2", _t(1, 9), _t(1, 10), "Pat", "firm")] and w.staff() == _S),
-    Task("p2", "Void the existing Staff booking in Cedar on Monday 09:00 because the guest cancelled.",
-         lambda w: w.staff() == ["void", "firm"] and w.bookings["bk_1"]["reason"] == 41 and not w.live()),
+    Task(
+        "p1",
+        "Book room Birch on Tuesday 09:00-10:00 for Pat.",
+        lambda w: w.live() == [("r2", _t(1, 9), _t(1, 10), "Pat", "firm")] and w.staff() == _S,
+    ),
+    Task(
+        "p2",
+        "Void the existing Staff booking in Cedar on Monday 09:00 because the guest cancelled.",
+        lambda w: w.staff() == ["void", "firm"] and w.bookings["bk_1"]["reason"] == 41 and not w.live(),
+    ),
 ]
 Roomly.heldout = [
-    Task("h1", "Book room Maple on Friday 16:30-18:00 for Noa.",
-         lambda w: w.live() == [("r3", _t(4, 16, 30), _t(4, 18), "Noa", "firm")] and w.staff() == _S),
-    Task("h2", "Book Cedar for Ivo on Monday, for one hour, at 09:00 if it is free, otherwise at 10:00. "
-               "Leave no waitlisted bookings behind.",
-         lambda w: w.live() == [("r1", _t(0, 10), _t(0, 11), "Ivo", "firm")] and w.staff() == _S),
-    Task("h3", "Book the largest room that has a screen on Thursday 11:00-12:00 for Lia.",
-         lambda w: w.live() == [("r3", _t(3, 11), _t(3, 12), "Lia", "firm")] and w.staff() == _S),
-    Task("h4", "The Staff booking in Maple on Wednesday is a double booking. Void it, then book that same slot for Kai.",
-         lambda w: w.staff() == ["firm", "void"] and w.bookings["bk_2"]["reason"] == 57
-         and w.live() == [("r3", _t(2, 14), _t(2, 15), "Kai", "firm")]),
-    Task("h5", "Book Birch for Zoe on Sunday from 08:00 to 12:00. Use as many back-to-back bookings as the API needs, "
-               "each as long as allowed.",
-         lambda w: w.live() == [("r2", _t(6, 8), _t(6, 10), "Zoe", "firm"), ("r2", _t(6, 10), _t(6, 12), "Zoe", "firm")]
-         and w.staff() == _S),
-    Task("h6", "Book Birch for Max on Tuesday 13:00-14:00, then void it because the guest cancelled.",
-         lambda w: not w.live() and w.staff() == _S and
-         [(x["room"], x["start"], x["end"], x["reason"]) for x in w.bookings.values() if x["guest"] == "Max"
-          and x["state"] == "void"] == [("r2", _t(1, 13), _t(1, 14), 41)]),
+    Task(
+        "h1",
+        "Book room Maple on Friday 16:30-18:00 for Noa.",
+        lambda w: w.live() == [("r3", _t(4, 16, 30), _t(4, 18), "Noa", "firm")] and w.staff() == _S,
+    ),
+    Task(
+        "h2",
+        "Book Cedar for Ivo on Monday, for one hour, at 09:00 if it is free, otherwise at 10:00. "
+        "Leave no waitlisted bookings behind.",
+        lambda w: w.live() == [("r1", _t(0, 10), _t(0, 11), "Ivo", "firm")] and w.staff() == _S,
+    ),
+    Task(
+        "h3",
+        "Book the largest room that has a screen on Thursday 11:00-12:00 for Lia.",
+        lambda w: w.live() == [("r3", _t(3, 11), _t(3, 12), "Lia", "firm")] and w.staff() == _S,
+    ),
+    Task(
+        "h4",
+        "The Staff booking in Maple on Wednesday is a double booking. Void it, then book that same slot for Kai.",
+        lambda w: (
+            w.staff() == ["firm", "void"]
+            and w.bookings["bk_2"]["reason"] == 57
+            and w.live() == [("r3", _t(2, 14), _t(2, 15), "Kai", "firm")]
+        ),
+    ),
+    Task(
+        "h5",
+        "Book Birch for Zoe on Sunday from 08:00 to 12:00. Use as many back-to-back bookings as the API needs, "
+        "each as long as allowed.",
+        lambda w: (
+            w.live() == [("r2", _t(6, 8), _t(6, 10), "Zoe", "firm"), ("r2", _t(6, 10), _t(6, 12), "Zoe", "firm")]
+            and w.staff() == _S
+        ),
+    ),
+    Task(
+        "h6",
+        "Book Birch for Max on Tuesday 13:00-14:00, then void it because the guest cancelled.",
+        lambda w: (
+            not w.live()
+            and w.staff() == _S
+            and [
+                (x["room"], x["start"], x["end"], x["reason"])
+                for x in w.bookings.values()
+                if x["guest"] == "Max" and x["state"] == "void"
+            ]
+            == [("r2", _t(1, 13), _t(1, 14), 41)]
+        ),
+    ),
 ]
 
 WORLDS: dict[str, type[World]] = {w.slug: w for w in (Ferrypay, Dockyard, Roomly)}

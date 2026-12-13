@@ -1,4 +1,5 @@
 """Configuration — LLM keys, Prowl submission, execution limits."""
+
 from __future__ import annotations
 
 from pydantic_settings import BaseSettings

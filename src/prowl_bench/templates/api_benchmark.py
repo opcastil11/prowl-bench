@@ -1,11 +1,14 @@
 """API Benchmark template — full LLM-orchestrated REST API benchmark."""
+
 from __future__ import annotations
 
 from prowl_bench.templates.base import BaseBenchmarkTemplate, TemplateConfig
-from prowl_bench.core.types import ServiceAnalysis, BenchmarkPlan, BenchmarkExecutionResult, NormalizedScore
 from prowl_bench.core.spec_digest import align_plan, declared_base_url, parse_spec
 from prowl_bench.core.pipeline import (
-    analyze_service, plan_benchmark, execute_benchmark, interpret_results_multi,
+    analyze_service,
+    plan_benchmark,
+    execute_benchmark,
+    interpret_results_multi,
 )
 
 
@@ -14,10 +17,22 @@ class ApiBenchmarkTemplate(BaseBenchmarkTemplate):
         slug="api_benchmark",
         name="API Benchmark",
         description="Full LLM-orchestrated benchmark for REST APIs and LLM providers. "
-                    "Calls real endpoints with credentials, measures latency, accuracy, error handling.",
+        "Calls real endpoints with credentials, measures latency, accuracy, error handling.",
         requires_credentials=True,
-        category_hints=["ai", "llm", "api", "search", "email", "payments", "analytics",
-                        "data", "cloud", "monitoring", "testing", "translation"],
+        category_hints=[
+            "ai",
+            "llm",
+            "api",
+            "search",
+            "email",
+            "payments",
+            "analytics",
+            "data",
+            "cloud",
+            "monitoring",
+            "testing",
+            "translation",
+        ],
     )
 
     async def analyze(self, url, name, spec_content, docs_content):

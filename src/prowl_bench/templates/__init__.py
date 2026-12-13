@@ -1,4 +1,5 @@
 """Benchmark templates — different strategies for different service types."""
+
 from __future__ import annotations
 
 from prowl_bench.templates.base import BaseBenchmarkTemplate, TemplateConfig

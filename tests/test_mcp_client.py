@@ -4,6 +4,7 @@ No network: every case drives `httpx.MockTransport`. The point of this file is
 that the transport is now assertable — the bug it replaces was invisible
 precisely because the only consumer of the result was an LLM.
 """
+
 from __future__ import annotations
 
 import json
@@ -25,6 +26,7 @@ from prowl_bench.mcp.client import (
 # ---------------------------------------------------------------------------
 # SSE framing
 # ---------------------------------------------------------------------------
+
 
 class TestParseSse:
     def test_single_event(self):
@@ -64,8 +66,7 @@ class TestFraming:
         assert response_framing(httpx.Response(200)) == "json"
 
     def test_decode_body_never_raises_on_garbage(self):
-        resp = httpx.Response(200, text="<html>nope</html>",
-                              headers={"content-type": "text/html"})
+        resp = httpx.Response(200, text="<html>nope</html>", headers={"content-type": "text/html"})
         assert isinstance(decode_body(resp), str)
 
     def test_decode_body_picks_the_response_out_of_an_sse_stream(self):
@@ -81,6 +82,7 @@ class TestFraming:
 # Endpoint resolution
 # ---------------------------------------------------------------------------
 
+
 class TestCandidateEndpoints:
     def test_url_as_given_comes_first(self):
         """The regression this whole module exists for. `.../api/mcp-commercial`
@@ -95,9 +97,7 @@ class TestCandidateEndpoints:
         assert candidates[1] == "https://x.com/mcp"
 
     def test_no_duplicates(self):
-        assert len(candidate_endpoints("https://x.com/mcp")) == len(
-            set(candidate_endpoints("https://x.com/mcp"))
-        )
+        assert len(candidate_endpoints("https://x.com/mcp")) == len(set(candidate_endpoints("https://x.com/mcp")))
 
     def test_bare_host_gets_a_scheme(self):
         assert candidate_endpoints("x.com")[0].startswith("https://")
@@ -120,14 +120,16 @@ INIT_RESULT = {
 
 TOOLS_RESULT = {
     "tools": [
-        {"name": "search", "description": "Search the corpus and return matches.",
-         "inputSchema": {"type": "object", "properties": {"q": {"type": "string"}}}},
+        {
+            "name": "search",
+            "description": "Search the corpus and return matches.",
+            "inputSchema": {"type": "object", "properties": {"q": {"type": "string"}}},
+        },
     ]
 }
 
 
-def _json_rpc_handler(*, framing="json", session=None, tools=TOOLS_RESULT,
-                      seen: dict | None = None):
+def _json_rpc_handler(*, framing="json", session=None, tools=TOOLS_RESULT, seen: dict | None = None):
     def handler(request: httpx.Request) -> httpx.Response:
         payload = json.loads(request.content)
         if seen is not None:
@@ -142,23 +144,29 @@ def _json_rpc_handler(*, framing="json", session=None, tools=TOOLS_RESULT,
             headers["mcp-session-id"] = session
         if framing == "sse":
             return httpx.Response(
-                200, text=f"event: message\r\ndata: {json.dumps(msg)}\r\n\r\n",
+                200,
+                text=f"event: message\r\ndata: {json.dumps(msg)}\r\n\r\n",
                 headers={**headers, "content-type": "text/event-stream"},
             )
         return httpx.Response(200, json=msg, headers=headers)
+
     return handler
 
 
 @pytest.fixture
 def patch_client(monkeypatch):
     """Swap the transport, keeping the real client construction path."""
+
     def _install(handler):
         def build(timeout=mc.DEFAULT_TIMEOUT):
             return httpx.AsyncClient(
                 transport=httpx.MockTransport(handler),
-                timeout=timeout, follow_redirects=True,
+                timeout=timeout,
+                follow_redirects=True,
             )
+
         monkeypatch.setattr(mc, "build_client", build)
+
     return _install
 
 
@@ -228,18 +236,22 @@ class TestProbeServer:
     async def test_jsonrpc_error_object(self, patch_client):
         def handler(request):
             payload = json.loads(request.content)
-            return httpx.Response(200, json={
-                "jsonrpc": "2.0", "id": payload.get("id"),
-                "error": {"code": -32601, "message": "Method not found"},
-            })
+            return httpx.Response(
+                200,
+                json={
+                    "jsonrpc": "2.0",
+                    "id": payload.get("id"),
+                    "error": {"code": -32601, "message": "Method not found"},
+                },
+            )
+
         patch_client(handler)
         probe = await probe_server("https://demo.example.com/mcp")
         assert probe.ok is False
         assert "Method not found" in probe.error
 
     async def test_html_body_does_not_raise(self, patch_client):
-        patch_client(lambda r: httpx.Response(
-            200, text="<html>hello</html>", headers={"content-type": "text/html"}))
+        patch_client(lambda r: httpx.Response(200, text="<html>hello</html>", headers={"content-type": "text/html"}))
         probe = await probe_server("https://demo.example.com/mcp")
         assert probe.ok is False
         assert "neither JSON nor SSE" in probe.error
@@ -247,6 +259,7 @@ class TestProbeServer:
     async def test_transport_error_does_not_raise(self, patch_client):
         def handler(request):
             raise httpx.ConnectError("refused", request=request)
+
         patch_client(handler)
         probe = await probe_server("https://demo.example.com/mcp")
         assert probe.ok is False and probe.status == "dead"
@@ -257,6 +270,7 @@ class TestProbeServer:
         def handler(request):
             called["n"] += 1
             return httpx.Response(200, json={})
+
         patch_client(handler)
         probe = await probe_server("http://169.254.169.254/mcp")
         assert probe.ok is False
@@ -284,6 +298,7 @@ class TestResolveEndpoint:
             if request.url.path.endswith("/mcp"):
                 return live(request)
             return httpx.Response(404, text="nope")
+
         patch_client(handler)
         best, attempts = await resolve_endpoint("https://x.example.com")
         assert best.ok and best.endpoint.endswith("/mcp")
@@ -309,10 +324,14 @@ class TestResolveEndpoint:
 
 class TestParseTools:
     def test_accepts_both_schema_spellings(self):
-        tools = parse_tools({"tools": [
-            {"name": "a", "inputSchema": {"type": "object"}},
-            {"name": "b", "input_schema": {"type": "object"}},
-        ]})
+        tools = parse_tools(
+            {
+                "tools": [
+                    {"name": "a", "inputSchema": {"type": "object"}},
+                    {"name": "b", "input_schema": {"type": "object"}},
+                ]
+            }
+        )
         assert all(t.input_schema for t in tools)
 
     def test_drops_nameless_entries(self):

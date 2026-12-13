@@ -1,9 +1,13 @@
 """Tests for template detection and registry."""
+
 import pytest
 
 from prowl_bench.templates import (
-    get_template, get_all_templates, detect_template_from_metadata,
-    looks_like_mcp, TEMPLATE_REGISTRY,
+    get_template,
+    get_all_templates,
+    detect_template_from_metadata,
+    looks_like_mcp,
+    TEMPLATE_REGISTRY,
 )
 
 
@@ -59,34 +63,38 @@ def test_mcp_category_selects_the_mcp_template():
 
 
 class TestLooksLikeMcp:
-    @pytest.mark.parametrize("url", [
-        "https://platform.digitalpublic.com/api/mcp-commercial",
-        "https://example.com/mcp",
-        "https://mcp.aarna.ai/",
-        "https://example.com/api/mcp/v1",
-        "https://example.com/mcp_v2",
-        "example.com/mcp",
-    ])
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "https://platform.digitalpublic.com/api/mcp-commercial",
+            "https://example.com/mcp",
+            "https://mcp.aarna.ai/",
+            "https://example.com/api/mcp/v1",
+            "https://example.com/mcp_v2",
+            "example.com/mcp",
+        ],
+    )
     def test_positive(self, url):
         assert looks_like_mcp(url) is True
 
-    @pytest.mark.parametrize("url", [
-        "https://example.com",
-        "https://example.com/api/v1/users",
-        # The substring trap: a literal `"mcp" in url` check matches these.
-        "https://example.com/simcpanel",
-        "https://stripe.com/docs/mcpayments",
-    ])
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "https://example.com",
+            "https://example.com/api/v1/users",
+            # The substring trap: a literal `"mcp" in url` check matches these.
+            "https://example.com/simcpanel",
+            "https://stripe.com/docs/mcpayments",
+        ],
+    )
     def test_negative(self, url):
         assert looks_like_mcp(url) is False
 
     def test_spec_naming_the_protocol_counts(self):
-        assert looks_like_mcp("https://example.com",
-                              '{"$schema":"https://modelcontextprotocol.io/x"}') is True
+        assert looks_like_mcp("https://example.com", '{"$schema":"https://modelcontextprotocol.io/x"}') is True
 
     def test_spec_naming_a_transport_counts(self):
-        assert looks_like_mcp("https://example.com",
-                              '{"remotes":[{"type":"streamable-http"}]}') is True
+        assert looks_like_mcp("https://example.com", '{"remotes":[{"type":"streamable-http"}]}') is True
 
     def test_an_openapi_spec_does_not(self):
         assert looks_like_mcp("https://example.com", '{"openapi":"3.0.0"}') is False

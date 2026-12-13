@@ -1,4 +1,5 @@
 """URL validation — SSRF prevention for benchmark execution."""
+
 from __future__ import annotations
 
 import ipaddress
@@ -26,7 +27,10 @@ BLOCKED_NETWORKS = [
 ]
 
 BLOCKED_DOMAINS = {
-    "localhost", "metadata.google.internal", "169.254.169.254", "metadata.google.com",
+    "localhost",
+    "metadata.google.internal",
+    "169.254.169.254",
+    "metadata.google.com",
 }
 
 SUSPICIOUS_PATTERNS = [
@@ -42,6 +46,7 @@ SUSPICIOUS_PATTERNS = [
 
 class SandboxViolation(Exception):
     """Raised when a benchmark request violates sandbox rules."""
+
     pass
 
 

@@ -18,6 +18,7 @@ judgement-based score; this is the arithmetic one.
 The findings are the point, more than the number. A score of 61 tells a vendor
 nothing; "9 of 14 tools have no input schema" tells them what to do on Monday.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -156,34 +157,35 @@ def score_probe(probe: McpProbe, attempts: list[McpProbe] | None = None) -> Conf
         framing=probe.framing,
         stateful=bool(probe.session_id),
         attempts=[
-            {"endpoint": a.endpoint, "status": a.status, "http_status": a.http_status,
-             "error": a.error}
+            {"endpoint": a.endpoint, "status": a.status, "http_status": a.http_status, "error": a.error}
             for a in (attempts or [])
         ],
     )
 
     if not probe.ok:
         if probe.status == "auth_required":
-            report.findings.append(Finding(
-                "high",
-                f"Server requires authentication ({probe.error})",
-                "Agents cannot discover a gated server. Expose tools/list "
-                "unauthenticated, or document the auth flow in your llms.txt.",
-            ))
+            report.findings.append(
+                Finding(
+                    "high",
+                    f"Server requires authentication ({probe.error})",
+                    "Agents cannot discover a gated server. Expose tools/list "
+                    "unauthenticated, or document the auth flow in your llms.txt.",
+                )
+            )
             # Alive and speaking MCP, just not to us. Reachability is the only
             # thing we can honestly score, and it is not zero.
             report.dimensions = {"reachability": 4.0}
         else:
-            report.findings.append(Finding(
-                "critical",
-                f"No MCP server answered at {probe.endpoint}: {probe.error}",
-                "Check the endpoint path. prowl-bench tried the URL you gave "
-                "first, then the usual suffixes — see `attempts`.",
-            ))
+            report.findings.append(
+                Finding(
+                    "critical",
+                    f"No MCP server answered at {probe.endpoint}: {probe.error}",
+                    "Check the endpoint path. prowl-bench tried the URL you gave "
+                    "first, then the usual suffixes — see `attempts`.",
+                )
+            )
             report.dimensions = {"reachability": 0.0}
-        report.overall = round(
-            sum(report.dimensions.get(k, 0.0) * w for k, w in WEIGHTS.items()) * 10
-        )
+        report.overall = round(sum(report.dimensions.get(k, 0.0) * w for k, w in WEIGHTS.items()) * 10)
         return report
 
     tools = probe.tools
@@ -196,12 +198,13 @@ def score_probe(probe: McpProbe, attempts: list[McpProbe] | None = None) -> Conf
     # --- tool discovery -----------------------------------------------------
     if not tools:
         dims["tool_discovery"] = 2.0
-        report.findings.append(Finding(
-            "critical",
-            "Server handshakes but advertises no tools",
-            "An agent has nothing to call. Check that tools/list returns your "
-            "registered tools.",
-        ))
+        report.findings.append(
+            Finding(
+                "critical",
+                "Server handshakes but advertises no tools",
+                "An agent has nothing to call. Check that tools/list returns your registered tools.",
+            )
+        )
     else:
         dims["tool_discovery"] = 10.0
 
@@ -213,12 +216,14 @@ def score_probe(probe: McpProbe, attempts: list[McpProbe] | None = None) -> Conf
         if undocumented:
             shown = ", ".join(undocumented[:5])
             more = f" (+{len(undocumented) - 5} more)" if len(undocumented) > 5 else ""
-            report.findings.append(Finding(
-                "high" if ratio < 0.5 else "medium",
-                f"{len(undocumented)} of {len(tools)} tools lack a useful description: {shown}{more}",
-                "An agent picks a tool by reading its description. Say what it "
-                "does, what it returns, and when not to use it.",
-            ))
+            report.findings.append(
+                Finding(
+                    "high" if ratio < 0.5 else "medium",
+                    f"{len(undocumented)} of {len(tools)} tools lack a useful description: {shown}{more}",
+                    "An agent picks a tool by reading its description. Say what it "
+                    "does, what it returns, and when not to use it.",
+                )
+            )
     else:
         dims["tool_documentation"] = 0.0
 
@@ -234,63 +239,74 @@ def score_probe(probe: McpProbe, attempts: list[McpProbe] | None = None) -> Conf
         if missing:
             shown = ", ".join(missing[:5])
             more = f" (+{len(missing) - 5} more)" if len(missing) > 5 else ""
-            report.findings.append(Finding(
-                "critical" if schema_ratio < 0.5 else "high",
-                f"{len(missing)} of {len(tools)} tools declare no inputSchema: {shown}{more}",
-                "Without a schema an agent has to guess argument names, which "
-                "it will get wrong. Declare inputSchema with typed properties.",
-            ))
+            report.findings.append(
+                Finding(
+                    "critical" if schema_ratio < 0.5 else "high",
+                    f"{len(missing)} of {len(tools)} tools declare no inputSchema: {shown}{more}",
+                    "Without a schema an agent has to guess argument names, which "
+                    "it will get wrong. Declare inputSchema with typed properties.",
+                )
+            )
         if total_props and prop_ratio < 0.8:
-            report.findings.append(Finding(
-                "medium",
-                f"{total_props - described} of {total_props} schema properties have no description",
-                "Per-property descriptions are what stop an agent passing a "
-                "plausible value in the wrong format.",
-            ))
+            report.findings.append(
+                Finding(
+                    "medium",
+                    f"{total_props - described} of {total_props} schema properties have no description",
+                    "Per-property descriptions are what stop an agent passing a plausible value in the wrong format.",
+                )
+            )
     else:
         dims["schema_quality"] = 0.0
 
     # --- latency ------------------------------------------------------------
     dims["latency"] = _latency_score(probe.latency_ms)
     if probe.latency_ms and probe.latency_ms > 3000:
-        report.findings.append(Finding(
-            "medium",
-            f"Handshake + tools/list took {probe.latency_ms}ms",
-            "Agents pay this on every session start.",
-        ))
+        report.findings.append(
+            Finding(
+                "medium",
+                f"Handshake + tools/list took {probe.latency_ms}ms",
+                "Agents pay this on every session start.",
+            )
+        )
 
     # --- agent guidance -----------------------------------------------------
     guidance = 0.0
     if probe.instructions:
         guidance += 6.0
     else:
-        report.findings.append(Finding(
-            "low",
-            "Server sends no `instructions` in its initialize result",
-            "`instructions` is free context every agent reads before choosing "
-            "a tool. Use it to say what this server is for.",
-        ))
+        report.findings.append(
+            Finding(
+                "low",
+                "Server sends no `instructions` in its initialize result",
+                "`instructions` is free context every agent reads before choosing "
+                "a tool. Use it to say what this server is for.",
+            )
+        )
     if probe.server_name:
         guidance += 2.0
     if probe.server_version:
         guidance += 2.0
     else:
-        report.findings.append(Finding(
-            "low",
-            "serverInfo declares no version",
-            "Agents and registries use it to detect changes.",
-        ))
+        report.findings.append(
+            Finding(
+                "low",
+                "serverInfo declares no version",
+                "Agents and registries use it to detect changes.",
+            )
+        )
     dims["agent_guidance"] = guidance
 
     # --- name safety (a finding, not a dimension) ---------------------------
     overlong = [t.name for t in tools if len(t.name) > MAX_SAFE_NAME_LEN]
     if overlong:
-        report.findings.append(Finding(
-            "medium",
-            f"{len(overlong)} tool names exceed {MAX_SAFE_NAME_LEN} chars: {', '.join(overlong[:3])}",
-            "Aggregating gateways namespace tool names and drop ones that no "
-            "longer fit — a truncated name is a name that does not route.",
-        ))
+        report.findings.append(
+            Finding(
+                "medium",
+                f"{len(overlong)} tool names exceed {MAX_SAFE_NAME_LEN} chars: {', '.join(overlong[:3])}",
+                "Aggregating gateways namespace tool names and drop ones that no "
+                "longer fit — a truncated name is a name that does not route.",
+            )
+        )
 
     report.dimensions = dims
     report.overall = round(sum(dims.get(k, 0.0) * w for k, w in WEIGHTS.items()) * 10)

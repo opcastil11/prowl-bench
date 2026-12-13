@@ -4,6 +4,7 @@
 argument for splitting the scoring out of the template. Nothing here needs a
 network, a database, or an LLM key.
 """
+
 from __future__ import annotations
 
 from prowl_bench.mcp.client import McpProbe, McpTool
@@ -14,22 +15,28 @@ from prowl_bench.mcp.conformance import (
 )
 
 
-def _tool(name="search", desc="Search the corpus and return ranked matches.",
-          props=None, has_schema=True):
+def _tool(name="search", desc="Search the corpus and return ranked matches.", props=None, has_schema=True):
     schema = None
     if has_schema:
-        schema = {"type": "object", "properties": props if props is not None else {
-            "q": {"type": "string", "description": "The query string."}
-        }}
+        schema = {
+            "type": "object",
+            "properties": props if props is not None else {"q": {"type": "string", "description": "The query string."}},
+        }
     return McpTool(name=name, description=desc, input_schema=schema)
 
 
 def _probe(tools=None, **kw):
     defaults = {
-        "endpoint": "https://x.example.com/mcp", "ok": True, "status": "live",
-        "http_status": 200, "protocol_version": "2025-06-18", "server_name": "demo",
-        "server_version": "1.0.0", "instructions": "Use me for demo things.",
-        "framing": "json", "latency_ms": 200,
+        "endpoint": "https://x.example.com/mcp",
+        "ok": True,
+        "status": "live",
+        "http_status": 200,
+        "protocol_version": "2025-06-18",
+        "server_name": "demo",
+        "server_version": "1.0.0",
+        "instructions": "Use me for demo things.",
+        "framing": "json",
+        "latency_ms": 200,
     }
     defaults.update(kw)
     return McpProbe(tools=tools if tools is not None else [_tool()], **defaults)
@@ -54,8 +61,7 @@ class TestUnreachable:
     def test_auth_required_is_not_scored_as_dead(self):
         """The server is alive and speaking MCP; we just cannot see it. Scoring
         that identically to a 404 would tell a vendor to fix the wrong thing."""
-        report = score_probe(_probe(ok=False, status="auth_required",
-                                    error="auth required (HTTP 401)", tools=[]))
+        report = score_probe(_probe(ok=False, status="auth_required", error="auth required (HTTP 401)", tools=[]))
         assert report.overall > 0
         assert report.dimensions["reachability"] == 4.0
         assert report.findings[0].severity == "high"
@@ -105,8 +111,7 @@ class TestDocumentation:
         assert report.dimensions["tool_documentation"] == 0.0
 
     def test_partial_documentation_scores_proportionally(self):
-        tools = [_tool(name="a"), _tool(name="b", desc=None),
-                 _tool(name="c"), _tool(name="d")]
+        tools = [_tool(name="a"), _tool(name="b", desc=None), _tool(name="c"), _tool(name="d")]
         report = score_probe(_probe(tools=tools))
         assert report.dimensions["tool_documentation"] == 7.5
 
@@ -125,14 +130,12 @@ class TestSchemaQuality:
     def test_missing_schemas_are_critical_when_widespread(self):
         tools = [_tool(name="a", has_schema=False), _tool(name="b", has_schema=False)]
         report = score_probe(_probe(tools=tools))
-        assert any(f.severity == "critical" and "inputSchema" in f.detail
-                   for f in report.findings)
+        assert any(f.severity == "critical" and "inputSchema" in f.detail for f in report.findings)
 
     def test_undescribed_properties_are_flagged_separately(self):
         tools = [_tool(props={"q": {"type": "string"}, "n": {"type": "integer"}})]
         report = score_probe(_probe(tools=tools))
-        assert any("schema properties have no description" in f.detail
-                   for f in report.findings)
+        assert any("schema properties have no description" in f.detail for f in report.findings)
 
     def test_having_a_schema_outweighs_annotating_every_field(self):
         """An agent can call a tool with an unannotated schema; it cannot call
@@ -152,16 +155,14 @@ class TestLatency:
         assert any("4200ms" in f.detail for f in report.findings)
 
     def test_score_decreases_monotonically(self):
-        scores = [score_probe(_probe(latency_ms=ms)).dimensions["latency"]
-                  for ms in (400, 1000, 3000, 6000)]
+        scores = [score_probe(_probe(latency_ms=ms)).dimensions["latency"] for ms in (400, 1000, 3000, 6000)]
         assert scores == sorted(scores, reverse=True)
 
 
 class TestAgentGuidance:
     def test_missing_instructions_is_a_low_finding(self):
         report = score_probe(_probe(instructions=None))
-        assert any(f.severity == "low" and "instructions" in f.detail
-                   for f in report.findings)
+        assert any(f.severity == "low" and "instructions" in f.detail for f in report.findings)
         assert report.dimensions["agent_guidance"] < 10.0
 
     def test_missing_version_is_flagged(self):
@@ -189,6 +190,7 @@ class TestReportShape:
 
     def test_as_dict_is_json_serialisable(self):
         import json
+
         json.dumps(score_probe(_probe()).as_dict())
 
     def test_score_is_deterministic(self):

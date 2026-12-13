@@ -8,6 +8,7 @@ Why stdlib http.server instead of FastAPI/Hono? Zero new deps in the
 prowl-bench install footprint. The UI is a single static HTML file;
 nothing dynamic to do server-side.
 """
+
 from __future__ import annotations
 
 import functools
@@ -49,10 +50,7 @@ def find_open_port(start: int = 4711, host: str = "127.0.0.1", attempts: int = 2
         port = start + offset
         if _port_available(port, host):
             return port
-    raise RuntimeError(
-        f"No open port in {start}-{start + attempts - 1} on {host}. "
-        f"Pass --port to override."
-    )
+    raise RuntimeError(f"No open port in {start}-{start + attempts - 1} on {host}. Pass --port to override.")
 
 
 def serve(port: int = 4711, open_browser: bool = True, host: str = "127.0.0.1") -> None:
@@ -63,8 +61,7 @@ def serve(port: int = 4711, open_browser: bool = True, host: str = "127.0.0.1") 
     """
     if not (UI_DIR / "index.html").exists():
         raise FileNotFoundError(
-            f"UI bundle not found at {UI_DIR}. Reinstall with "
-            f"'pip install --upgrade prowl-bench[design]'."
+            f"UI bundle not found at {UI_DIR}. Reinstall with 'pip install --upgrade prowl-bench[design]'."
         )
 
     handler = functools.partial(_SilentRequestHandler, directory=str(UI_DIR))
@@ -72,10 +69,10 @@ def serve(port: int = 4711, open_browser: bool = True, host: str = "127.0.0.1") 
     with socketserver.ThreadingTCPServer((host, port), handler) as httpd:
         httpd.allow_reuse_address = True
         url = f"http://{host}:{port}/"
-        print(f"\n  Prowl Design — local UI")
+        print("\n  Prowl Design — local UI")
         print(f"  ▸ serving {UI_DIR}")
         print(f"  ▸ at {url}")
-        print(f"  ▸ Ctrl-C to stop.\n")
+        print("  ▸ Ctrl-C to stop.\n")
         if open_browser:
             try:
                 webbrowser.open(url)
