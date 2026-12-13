@@ -1,11 +1,15 @@
 """Base benchmark template — decoupled from Prowl's database."""
+
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
 from prowl_bench.core.types import (
-    ServiceAnalysis, BenchmarkPlan, BenchmarkExecutionResult, NormalizedScore,
+    ServiceAnalysis,
+    BenchmarkPlan,
+    BenchmarkExecutionResult,
+    NormalizedScore,
 )
 
 
@@ -29,20 +33,20 @@ class BaseBenchmarkTemplate(ABC):
     config: TemplateConfig
 
     @abstractmethod
-    async def analyze(self, url: str, name: str, spec_content: str, docs_content: str | None) -> ServiceAnalysis:
-        ...
+    async def analyze(self, url: str, name: str, spec_content: str, docs_content: str | None) -> ServiceAnalysis: ...
 
     @abstractmethod
-    async def plan(self, analysis: ServiceAnalysis) -> BenchmarkPlan:
-        ...
+    async def plan(self, analysis: ServiceAnalysis) -> BenchmarkPlan: ...
 
     @abstractmethod
-    async def execute(self, plan: BenchmarkPlan, analysis: ServiceAnalysis, raw_credential: str | None) -> list[BenchmarkExecutionResult]:
-        ...
+    async def execute(
+        self, plan: BenchmarkPlan, analysis: ServiceAnalysis, raw_credential: str | None
+    ) -> list[BenchmarkExecutionResult]: ...
 
     @abstractmethod
-    async def interpret(self, analysis: ServiceAnalysis, results: list[BenchmarkExecutionResult]) -> NormalizedScore:
-        ...
+    async def interpret(
+        self, analysis: ServiceAnalysis, results: list[BenchmarkExecutionResult]
+    ) -> NormalizedScore: ...
 
     async def run_full(
         self,

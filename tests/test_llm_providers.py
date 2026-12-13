@@ -1,4 +1,5 @@
 """Tests for the multi-LLM provider router — DeepSeek support."""
+
 import pytest
 
 from prowl_bench import config as config_mod
@@ -10,6 +11,7 @@ from prowl_bench.llm.providers import LLM_PROVIDERS
 @pytest.fixture
 def set_config(monkeypatch):
     """Swap the cached global config for a controlled one."""
+
     def _apply(**kwargs):
         # Explicit empty defaults so ambient env keys don't leak into the test.
         base = {
@@ -22,6 +24,7 @@ def set_config(monkeypatch):
         cfg = BenchConfig(**base)
         monkeypatch.setattr(config_mod, "_config", cfg)
         return cfg
+
     return _apply
 
 
@@ -49,9 +52,11 @@ async def test_call_llm_dispatches_deepseek(set_config, monkeypatch):
     set_config(deepseek_api_key="sk-deepseek")
 
     captured = {}
+
     async def fake_deepseek(system, user, max_tokens=4096):
         captured["hit"] = True
         return "scored-by-deepseek"
+
     monkeypatch.setattr(router, "call_deepseek_api", fake_deepseek)
 
     out = await router.call_llm("sys", "user", provider="deepseek")

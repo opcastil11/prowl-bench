@@ -25,6 +25,7 @@ in a template: `probe_server()` returns a measurement you can assert on.
 Scope: read-only probing (`initialize` → `tools/list`) of public servers.
 Servers demanding auth surface as `auth_required` rather than being retried.
 """
+
 from __future__ import annotations
 
 import json
@@ -37,6 +38,7 @@ from urllib.parse import urlparse, urlunparse
 
 import httpx
 
+from prowl_bench import __version__
 from prowl_bench.sandbox.url_validator import SandboxViolation, validate_url
 
 log = logging.getLogger("prowl_bench.mcp")
@@ -44,7 +46,7 @@ log = logging.getLogger("prowl_bench.mcp")
 # The version we advertise. Servers reply with the version they chose; we echo
 # it back in MCP-Protocol-Version on later requests, per the 2025-06-18 spec.
 CLIENT_PROTOCOL_VERSION = "2025-06-18"
-CLIENT_INFO = {"name": "prowl-bench", "version": "0.2.0"}
+CLIENT_INFO = {"name": "prowl-bench", "version": __version__}
 
 # streamable-http requires the client to accept both response framings.
 ACCEPT = "application/json, text/event-stream"
@@ -102,6 +104,7 @@ class McpProbe:
 # ---------------------------------------------------------------------------
 # Framing
 # ---------------------------------------------------------------------------
+
 
 def parse_sse(text: str) -> list[dict]:
     """Pull JSON-RPC messages out of an SSE body.
@@ -188,9 +191,7 @@ def _extract_response(resp: httpx.Response, request_id: str) -> dict:
         body = json.loads(text)
     except json.JSONDecodeError:
         ct = resp.headers.get("content-type")
-        raise McpError(
-            f"body was neither JSON nor SSE (content-type={ct!r}): {_snippet(text)}"
-        )
+        raise McpError(f"body was neither JSON nor SSE (content-type={ct!r}): {_snippet(text)}")
 
     if isinstance(body, list):  # batch response
         for msg in body:
@@ -221,6 +222,7 @@ def decode_body(resp: httpx.Response) -> Any:
 # ---------------------------------------------------------------------------
 # Transport
 # ---------------------------------------------------------------------------
+
 
 async def _validate_hop(request: httpx.Request) -> None:
     """Re-validate on every redirect hop.
@@ -321,30 +323,32 @@ def parse_tools(result: dict) -> list[McpTool]:
             desc = raw_desc.strip()[:MAX_DESCRIPTION_CHARS] or None
         schema = raw.get("inputSchema") or raw.get("input_schema")
         annotations = raw.get("annotations")
-        tools.append(McpTool(
-            name=name.strip(),
-            description=desc,
-            input_schema=schema if isinstance(schema, dict) else None,
-            annotations=annotations if isinstance(annotations, dict) else None,
-        ))
+        tools.append(
+            McpTool(
+                name=name.strip(),
+                description=desc,
+                input_schema=schema if isinstance(schema, dict) else None,
+                annotations=annotations if isinstance(annotations, dict) else None,
+            )
+        )
     return tools
 
 
-async def _handshake(
-    client: httpx.AsyncClient, endpoint: str
-) -> tuple[str | None, str, dict, httpx.Response]:
+async def _handshake(client: httpx.AsyncClient, endpoint: str) -> tuple[str | None, str, dict, httpx.Response]:
     """initialize + notifications/initialized."""
     result, resp = await _rpc(
-        client, endpoint, "initialize",
+        client,
+        endpoint,
+        "initialize",
         {"protocolVersion": CLIENT_PROTOCOL_VERSION, "capabilities": {}, "clientInfo": CLIENT_INFO},
-        session_id=None, protocol_version=None,
+        session_id=None,
+        protocol_version=None,
     )
     # Stateful servers hand back a session id here. Stateless ones never do and
     # reject a header they never issued, so this is read, never invented.
     session_id = resp.headers.get("mcp-session-id")
     negotiated = result.get("protocolVersion") or CLIENT_PROTOCOL_VERSION
-    await _notify(client, endpoint, "notifications/initialized",
-                  session_id=session_id, protocol_version=negotiated)
+    await _notify(client, endpoint, "notifications/initialized", session_id=session_id, protocol_version=negotiated)
     return session_id, negotiated, result, resp
 
 
@@ -383,8 +387,12 @@ async def probe_server(endpoint: str, *, timeout: float = DEFAULT_TIMEOUT) -> Mc
                 probe.instructions = instructions.strip()[:MAX_DESCRIPTION_CHARS] or None
 
             tools_result, _ = await _rpc(
-                client, endpoint, "tools/list", {},
-                session_id=session_id, protocol_version=negotiated,
+                client,
+                endpoint,
+                "tools/list",
+                {},
+                session_id=session_id,
+                protocol_version=negotiated,
             )
             probe.tools = parse_tools(tools_result)
             probe.ok = True
@@ -404,6 +412,7 @@ async def probe_server(endpoint: str, *, timeout: float = DEFAULT_TIMEOUT) -> Mc
 
 def _status_from_error(msg: str) -> int | None:
     import re
+
     m = re.search(r"HTTP (\d{3})", msg)
     return int(m.group(1)) if m else None
 
@@ -411,6 +420,7 @@ def _status_from_error(msg: str) -> int | None:
 # ---------------------------------------------------------------------------
 # Endpoint resolution
 # ---------------------------------------------------------------------------
+
 
 def _with_path(url: str, suffix: str) -> str:
     p = urlparse(url)
@@ -436,9 +446,7 @@ def candidate_endpoints(url: str) -> list[str]:
     return candidates
 
 
-async def resolve_endpoint(
-    url: str, *, timeout: float = DEFAULT_TIMEOUT
-) -> tuple[McpProbe, list[McpProbe]]:
+async def resolve_endpoint(url: str, *, timeout: float = DEFAULT_TIMEOUT) -> tuple[McpProbe, list[McpProbe]]:
     """Find the MCP endpoint for `url`.
 
     Returns (best, attempts). `best` is the first candidate that answered, or —

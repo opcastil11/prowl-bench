@@ -4,18 +4,23 @@ build-backend = "hatchling.build"
 
 [project]
 name = "prowl-bench"
-version = "0.2.0"
-description = "Open-source benchmark runner for the Prowl Agent Discovery Network"
+dynamic = ["version"]
+description = "Measure whether an AI agent can actually use your API or MCP server: agent-readiness scores across 8 dimensions."
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.10"
 authors = [{ name = "Prowl", email = "dev@prowl.world" }]
-keywords = ["benchmark", "api", "agent", "llm", "prowl"]
+keywords = ["benchmark", "api", "agent", "llm", "mcp", "ai-agents", "agent-readiness", "llms-txt", "openapi", "evaluation"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
     "License :: OSI Approved :: Apache Software License",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "Topic :: Software Development :: Testing",
 ]
 dependencies = [
@@ -27,7 +32,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "pytest-asyncio", "ruff"]
+dev = ["pytest", "pytest-asyncio", "ruff>=0.15,<0.16"]
 # Prowl Design subcommands (`prowl-bench design ...`). Optional because
 # the design feature pulls in mycelio + cryptography; users who only run
 # benchmarks don't need it.
@@ -40,6 +45,10 @@ prowl-bench = "prowl_bench.cli:app"
 Homepage = "https://prowlrank.com"
 Repository = "https://github.com/opcastil11/prowl-bench"
 Documentation = "https://prowlrank.com/docs"
+Issues = "https://github.com/opcastil11/prowl-bench/issues"
+
+[tool.hatch.version]
+path = "src/prowl_bench/__init__.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/prowl_bench"]

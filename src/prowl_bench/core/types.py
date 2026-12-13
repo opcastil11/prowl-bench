@@ -1,4 +1,5 @@
 """Core data structures for the benchmark pipeline."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -9,10 +10,13 @@ from typing import Any
 @dataclass
 class ServiceAnalysis:
     """What the LLM learned from reading the spec."""
+
     service_id: str
-    service_type: str  # "rest_api", "llm_provider", "graphql", "grpc", "mcp_server", "platform", "defi_protocol", "crypto_app"
+    service_type: (
+        str  # "rest_api", "llm_provider", "graphql", "grpc", "mcp_server", "platform", "defi_protocol", "crypto_app"
+    )
     base_url: str
-    auth_method: str   # "api_key_header", "bearer_token", "query_param", "oauth2", "none"
+    auth_method: str  # "api_key_header", "bearer_token", "query_param", "oauth2", "none"
     auth_config: dict  # {"header": "X-API-Key"} or {"param": "api_key"} etc.
     endpoints: list[dict]
     pricing_model: dict
@@ -25,6 +29,7 @@ class ServiceAnalysis:
 @dataclass
 class BenchmarkPlan:
     """What the LLM decided to test."""
+
     service_id: str
     tests: list[dict]
     pricing_probes: list[dict]
@@ -34,6 +39,7 @@ class BenchmarkPlan:
 @dataclass
 class BenchmarkExecutionResult:
     """Raw results from executing a single test."""
+
     test_name: str
     endpoint: str
     method: str
@@ -49,6 +55,7 @@ class BenchmarkExecutionResult:
 @dataclass
 class NormalizedScore:
     """LLM interpretation — comparable across all services."""
+
     service_id: str
     overall: int  # 0-100
     dimensions: dict[str, float]  # {"token_efficiency": 8.5, ...}
@@ -61,6 +68,7 @@ class NormalizedScore:
 @dataclass
 class BenchmarkReport:
     """Complete benchmark output — returned to CLI and submitted to Prowl."""
+
     url: str
     name: str
     template: str

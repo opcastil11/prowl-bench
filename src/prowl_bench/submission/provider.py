@@ -1,4 +1,5 @@
 """Prowl Provider Network client — register, discover, benchmark, earn."""
+
 from __future__ import annotations
 
 import logging
@@ -29,9 +30,14 @@ async def register_provider(wallet_address: str, wallet_type: str, templates: li
         "wallet_type": wallet_type,
         "capabilities": {
             "max_concurrent": 5,
-            "supported_templates": templates or [
-                "api_benchmark", "platform_profile", "mcp_compliance",
-                "docs_quality", "defi_yield", "crypto_app",
+            "supported_templates": templates
+            or [
+                "api_benchmark",
+                "platform_profile",
+                "mcp_compliance",
+                "docs_quality",
+                "defi_yield",
+                "crypto_app",
             ],
         },
     }
@@ -114,10 +120,7 @@ def _report_to_results(report: BenchmarkReport) -> dict:
     return {
         "overall_score": report.overall_score,
         "dimensions": report.dimensions,
-        "issues": [
-            {"severity": "medium", "detail": i} if isinstance(i, str) else i
-            for i in (report.issues or [])
-        ],
+        "issues": [{"severity": "medium", "detail": i} if isinstance(i, str) else i for i in (report.issues or [])],
         "recommendations": report.recommendations or [],
         "evidence": {
             "http_calls": [
@@ -130,10 +133,7 @@ def _report_to_results(report: BenchmarkReport) -> dict:
                 if r.status_code is not None
             ],
             "total_tests": len(report.execution_results),
-            "passed": sum(
-                1 for r in report.execution_results
-                if r.status_code and 200 <= r.status_code < 300
-            ),
+            "passed": sum(1 for r in report.execution_results if r.status_code and 200 <= r.status_code < 300),
         },
     }
 

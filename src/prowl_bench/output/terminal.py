@@ -1,4 +1,5 @@
 """Rich terminal output for benchmark results."""
+
 from __future__ import annotations
 
 from rich.console import Console
@@ -31,7 +32,9 @@ def print_report(report: BenchmarkReport) -> None:
     """Print a benchmark report to the terminal."""
     # Header
     providers = ", ".join(report.llm_providers_used)
-    console.print(f"\n[dim]prowl-bench v{report.runner_version} | Template: {report.template} | LLMs: {providers}[/dim]\n")
+    console.print(
+        f"\n[dim]prowl-bench v{report.runner_version} | Template: {report.template} | LLMs: {providers}[/dim]\n"
+    )
 
     # Score + dimensions
     table = Table(show_header=False, box=None, padding=(0, 1))
@@ -64,7 +67,7 @@ def print_report(report: BenchmarkReport) -> None:
 
     # Recommendations
     if report.recommendations:
-        console.print(f"\n[dim]Recommendations:[/dim]")
+        console.print("\n[dim]Recommendations:[/dim]")
         for rec in report.recommendations[:3]:
             console.print(f"  [dim]- {rec}[/dim]")
 
@@ -75,6 +78,8 @@ def print_phase(phase: str, detail: str, status: str = "OK", elapsed: float = 0)
     """Print a pipeline phase status line."""
     dots = "." * max(1, 50 - len(phase) - len(detail))
     if status == "OK":
-        console.print(f"  [bold]{phase}[/bold]  {detail} [dim]{dots}[/dim] [green]{status}[/green] [dim]({elapsed:.1f}s)[/dim]")
+        console.print(
+            f"  [bold]{phase}[/bold]  {detail} [dim]{dots}[/dim] [green]{status}[/green] [dim]({elapsed:.1f}s)[/dim]"
+        )
     else:
         console.print(f"  [bold]{phase}[/bold]  {detail} [dim]{dots}[/dim] [red]{status}[/red]")

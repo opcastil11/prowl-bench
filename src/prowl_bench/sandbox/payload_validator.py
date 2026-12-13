@@ -1,4 +1,5 @@
 """Payload and header validation for benchmark execution."""
+
 from __future__ import annotations
 
 import json

@@ -15,13 +15,17 @@ What changed that matters to a caller:
   schemas and descriptions, and if every LLM provider fails the template
   returns that arithmetic rather than raising.
 """
+
 from __future__ import annotations
 
 import json
 
 from prowl_bench.templates.base import BaseBenchmarkTemplate, TemplateConfig
 from prowl_bench.core.types import (
-    ServiceAnalysis, BenchmarkPlan, BenchmarkExecutionResult, NormalizedScore,
+    ServiceAnalysis,
+    BenchmarkPlan,
+    BenchmarkExecutionResult,
+    NormalizedScore,
 )
 from prowl_bench.core.json_utils import extract_json
 from prowl_bench.llm.router import call_llm
@@ -32,9 +36,11 @@ from prowl_bench.mcp.conformance import score_probe
 
 class McpComplianceTemplate(BaseBenchmarkTemplate):
     config = TemplateConfig(
-        slug="mcp_compliance", name="MCP Compliance",
+        slug="mcp_compliance",
+        name="MCP Compliance",
         description="Tests MCP server conformance: endpoint resolution, handshake, tool discovery, schema quality.",
-        requires_credentials=False, category_hints=["mcp"],
+        requires_credentials=False,
+        category_hints=["mcp"],
     )
 
     async def analyze(self, url, name, spec_content, docs_content) -> ServiceAnalysis:
@@ -54,18 +60,16 @@ class McpComplianceTemplate(BaseBenchmarkTemplate):
             auth_config={
                 "_resolved_from": url,
                 "_attempts": [
-                    {"endpoint": a.endpoint, "status": a.status,
-                     "http_status": a.http_status, "error": a.error}
+                    {"endpoint": a.endpoint, "status": a.status, "http_status": a.http_status, "error": a.error}
                     for a in attempts
                 ],
             },
-            endpoints=[{"path": probe.endpoint, "method": "POST",
-                        "purpose": "MCP JSON-RPC endpoint"}],
-            pricing_model={}, rate_limits={},
+            endpoints=[{"path": probe.endpoint, "method": "POST", "purpose": "MCP JSON-RPC endpoint"}],
+            pricing_model={},
+            rate_limits={},
             capabilities=["mcp", "tool_use"],
             raw_analysis=(
-                f"MCP endpoint resolved to {probe.endpoint} "
-                f"(status={probe.status}, tools={probe.tool_count})"
+                f"MCP endpoint resolved to {probe.endpoint} (status={probe.status}, tools={probe.tool_count})"
             ),
         )
 
@@ -101,35 +105,39 @@ class McpComplianceTemplate(BaseBenchmarkTemplate):
         # generic shape wants HTTP-ish rows, and an MCP session is not that —
         # so the JSON-RPC facts go in response_body where interpret can read
         # them, rather than being flattened into two fake HTTP calls.
-        return [BenchmarkExecutionResult(
-            test_name="mcp_conformance",
-            endpoint=endpoint,
-            method="POST",
-            request_payload={"methods": ["initialize", "notifications/initialized", "tools/list"]},
-            status_code=probe.http_status,
-            response_body={
-                "ok": probe.ok,
-                "status": probe.status,
-                "framing": probe.framing,
-                "stateful": bool(probe.session_id),
-                "protocol_version": probe.protocol_version,
-                "server": {"name": probe.server_name, "version": probe.server_version},
-                "instructions_present": bool(probe.instructions),
-                "tool_count": probe.tool_count,
-                "tools": [
-                    {"name": t.name,
-                     "description": (t.description or "")[:300],
-                     "has_schema": bool(t.input_schema),
-                     "property_count": len((t.input_schema or {}).get("properties") or {})}
-                    for t in probe.tools[:40]
-                ],
-                "deterministic": report.as_dict(),
-                "error": probe.error,
-            },
-            response_headers={},
-            latency_ms=probe.latency_ms or 0,
-            error=probe.error,
-        )]
+        return [
+            BenchmarkExecutionResult(
+                test_name="mcp_conformance",
+                endpoint=endpoint,
+                method="POST",
+                request_payload={"methods": ["initialize", "notifications/initialized", "tools/list"]},
+                status_code=probe.http_status,
+                response_body={
+                    "ok": probe.ok,
+                    "status": probe.status,
+                    "framing": probe.framing,
+                    "stateful": bool(probe.session_id),
+                    "protocol_version": probe.protocol_version,
+                    "server": {"name": probe.server_name, "version": probe.server_version},
+                    "instructions_present": bool(probe.instructions),
+                    "tool_count": probe.tool_count,
+                    "tools": [
+                        {
+                            "name": t.name,
+                            "description": (t.description or "")[:300],
+                            "has_schema": bool(t.input_schema),
+                            "property_count": len((t.input_schema or {}).get("properties") or {}),
+                        }
+                        for t in probe.tools[:40]
+                    ],
+                    "deterministic": report.as_dict(),
+                    "error": probe.error,
+                },
+                response_headers={},
+                latency_ms=probe.latency_ms or 0,
+                error=probe.error,
+            )
+        ]
 
     async def interpret(self, analysis, results) -> NormalizedScore:
         result = results[0] if results else None
@@ -156,13 +164,10 @@ class McpComplianceTemplate(BaseBenchmarkTemplate):
             return self._from_deterministic(analysis, deterministic, reason=str(exc))
 
         if not parsed or not parsed.get("dimensions"):
-            return self._from_deterministic(
-                analysis, deterministic, reason="LLM returned no dimensions"
-            )
+            return self._from_deterministic(analysis, deterministic, reason="LLM returned no dimensions")
 
         issues = [
-            i if isinstance(i, dict) else {"severity": "medium", "detail": str(i)}
-            for i in (parsed.get("issues") or [])
+            i if isinstance(i, dict) else {"severity": "medium", "detail": str(i)} for i in (parsed.get("issues") or [])
         ]
         # The measured findings are not opinions — they survive whatever the
         # model decided to mention.
@@ -182,9 +187,7 @@ class McpComplianceTemplate(BaseBenchmarkTemplate):
         )
 
     @staticmethod
-    def _from_deterministic(
-        analysis: ServiceAnalysis, deterministic: dict, *, reason: str
-    ) -> NormalizedScore:
+    def _from_deterministic(analysis: ServiceAnalysis, deterministic: dict, *, reason: str) -> NormalizedScore:
         dims = deterministic.get("dimensions") or {}
         return NormalizedScore(
             service_id=analysis.service_id,
@@ -201,12 +204,12 @@ class McpComplianceTemplate(BaseBenchmarkTemplate):
             },
             pricing_normalized={},
             issues=deterministic.get("findings", []),
-            recommendations=[
-                f.get("fix") for f in deterministic.get("findings", []) if f.get("fix")
-            ],
-            raw_interpretation=json.dumps({
-                "source": "deterministic_fallback",
-                "reason": reason,
-                "report": deterministic,
-            }),
+            recommendations=[f.get("fix") for f in deterministic.get("findings", []) if f.get("fix")],
+            raw_interpretation=json.dumps(
+                {
+                    "source": "deterministic_fallback",
+                    "reason": reason,
+                    "report": deterministic,
+                }
+            ),
         )

@@ -1,4 +1,5 @@
 """MCP support: a real streamable-http client and a deterministic scorecard."""
+
 from prowl_bench.mcp.client import (
     McpError,
     McpProbe,

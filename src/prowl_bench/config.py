@@ -1,7 +1,10 @@
 """Configuration — LLM keys, Prowl submission, execution limits."""
+
 from __future__ import annotations
 
 from pydantic_settings import BaseSettings
+
+from prowl_bench import __version__
 
 
 class BenchConfig(BaseSettings):
@@ -34,7 +37,7 @@ class BenchConfig(BaseSettings):
     prowl_wallet_type: str = "solana"
 
     # User agent
-    user_agent: str = "prowl-bench/0.2.0"
+    user_agent: str = f"prowl-bench/{__version__}"
 
     model_config = {"env_prefix": "", "env_file": ".env", "extra": "ignore"}
 

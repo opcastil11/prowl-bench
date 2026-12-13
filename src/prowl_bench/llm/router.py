@@ -1,9 +1,14 @@
 """LLM router — picks the best available provider and calls it."""
+
 from __future__ import annotations
 
 from prowl_bench.config import get_config
 from prowl_bench.llm.providers import (
-    call_claude_api, call_openai_api, call_gemini_api, call_deepseek_api, call_claude_cli,
+    call_claude_api,
+    call_openai_api,
+    call_gemini_api,
+    call_deepseek_api,
+    call_claude_cli,
 )
 
 

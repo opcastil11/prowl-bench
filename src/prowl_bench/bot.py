@@ -5,12 +5,12 @@ Usage:
     prowl-bench bot start --max-workers 3    # allow 3 concurrent benchmarks
     prowl-bench bot start --poll-interval 90 # poll every 90 seconds
 """
+
 from __future__ import annotations
 
 import asyncio
 import logging
 import signal
-import time
 from datetime import datetime, timezone
 
 from rich.console import Console
@@ -73,6 +73,7 @@ async def _fetch_spec_for_directive(directive: dict) -> str:
     if spec_urls.get("openapi_spec") or spec_urls.get("llms_txt"):
         try:
             from prowl_bench.core.pipeline import fetch_spec, fetch_llms_txt
+
             if spec_urls.get("llms_txt"):
                 fetched = await fetch_llms_txt(service_url)
                 if fetched:
@@ -90,7 +91,9 @@ async def _fetch_spec_for_directive(directive: dict) -> str:
 async def _process_directive(directive: dict) -> bool:
     """Claim, benchmark, and submit a single directive. Returns True on success."""
     from prowl_bench.submission.provider import (
-        claim_directive, release_directive, submit_directive,
+        claim_directive,
+        release_directive,
+        submit_directive,
     )
     from prowl_bench.core.pipeline import run_benchmark
 
@@ -108,7 +111,7 @@ async def _process_directive(directive: dict) -> bool:
             console.print(f"  [green]Claimed[/green] {service_name}")
         except RuntimeError as exc:
             if "429" in str(exc) or "Max concurrent" in str(exc):
-                console.print(f"  [yellow]At max concurrent claims, skipping[/yellow]")
+                console.print("  [yellow]At max concurrent claims, skipping[/yellow]")
                 return False
             console.print(f"  [red]Claim failed: {exc}[/red]")
             return False
@@ -136,7 +139,7 @@ async def _process_directive(directive: dict) -> bool:
         console.print(f"  [red]Benchmark failed: {exc}[/red]")
         try:
             await release_directive(directive_id)
-            console.print(f"  [dim]Released directive back to queue[/dim]")
+            console.print("  [dim]Released directive back to queue[/dim]")
         except Exception:
             pass
         return False
@@ -150,10 +153,7 @@ async def _process_directive(directive: dict) -> bool:
         statuses = {r.status_code for r in real_probes}
         if len(statuses) == 1 and next(iter(statuses)) >= 400:
             blocked_status = next(iter(statuses))
-            console.print(
-                f"  [yellow]Bot-blocked ({blocked_status} on every probe), "
-                f"releasing {service_name}[/yellow]"
-            )
+            console.print(f"  [yellow]Bot-blocked ({blocked_status} on every probe), releasing {service_name}[/yellow]")
             try:
                 await release_directive(directive_id)
             except Exception:
@@ -195,10 +195,10 @@ async def run_bot(
     cycle = 0
     total_submitted = 0
 
-    console.print(f"\n[bold]Prowl Provider Bot[/bold]")
+    console.print("\n[bold]Prowl Provider Bot[/bold]")
     console.print(f"  Poll interval: {poll_interval}s")
     console.print(f"  Max workers:   {max_workers}")
-    console.print(f"  Press Ctrl+C to stop\n")
+    console.print("  Press Ctrl+C to stop\n")
 
     while _running:
         cycle += 1
@@ -214,10 +214,7 @@ async def run_bot(
             all_directives.sort(key=lambda d: PRIORITY_ORDER.get(d.get("priority", "low"), 4))
 
             if all_directives:
-                console.print(
-                    f"[dim][{now}][/dim] Cycle {cycle}: "
-                    f"{len(claimed)} claimed, {len(open_dirs)} open"
-                )
+                console.print(f"[dim][{now}][/dim] Cycle {cycle}: {len(claimed)} claimed, {len(open_dirs)} open")
 
                 # Process up to max_workers directives
                 batch = all_directives[:max_workers]
@@ -227,10 +224,7 @@ async def run_bot(
                     name = directive.get("instructions", {}).get("service_name", "?")
                     priority = directive.get("priority", "?")
                     reward = directive.get("reward_usd", 0)
-                    console.print(
-                        f"\n  [{priority}] {name} "
-                        f"({'$' + f'{reward:.2f}' if reward else 'catalog build'})"
-                    )
+                    console.print(f"\n  [{priority}] {name} ({'$' + f'{reward:.2f}' if reward else 'catalog build'})")
                     success = await _process_directive(directive)
                     if success:
                         total_submitted += 1

@@ -1,4 +1,5 @@
 """Tests for JSON extraction from LLM responses."""
+
 import pytest
 
 from prowl_bench.core.json_utils import extract_json
@@ -42,6 +43,7 @@ def test_json_array():
 def test_bracketed_leading_text_and_tab_indented_repair():
     # issue #4
     from prowl_bench.core.json_utils import extract_json
+
     assert extract_json('[Note] Evaluation completed: {"score": 9}') == {"score": 9}
     assert extract_json('{\n\t"score": 9,\n}') == {"score": 9}
     assert extract_json('{"a": "x,}"}') == {"a": "x,}"}

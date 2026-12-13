@@ -1,4 +1,5 @@
 """Tests for sandbox security."""
+
 import pytest
 
 from prowl_bench.sandbox.url_validator import validate_url, SandboxViolation

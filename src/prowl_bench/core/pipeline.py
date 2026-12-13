@@ -2,6 +2,7 @@
 
 Decoupled from Prowl's database — runs entirely locally with user-provided inputs.
 """
+
 from __future__ import annotations
 
 import json
@@ -12,13 +13,19 @@ import httpx
 
 from prowl_bench.config import get_config
 from prowl_bench.core.types import (
-    ServiceAnalysis, BenchmarkPlan, BenchmarkExecutionResult, NormalizedScore, BenchmarkReport,
+    ServiceAnalysis,
+    BenchmarkPlan,
+    BenchmarkExecutionResult,
+    NormalizedScore,
+    BenchmarkReport,
 )
 from prowl_bench.core.scoring import compute_score
 from prowl_bench.core.json_utils import extract_json
 from prowl_bench.llm.router import call_llm, get_available_providers
 from prowl_bench.llm.prompts import (
-    ANALYZE_SYSTEM, PLAN_SYSTEM, INTERPRET_SYSTEM,
+    ANALYZE_SYSTEM,
+    PLAN_SYSTEM,
+    INTERPRET_SYSTEM,
 )
 from prowl_bench.sandbox.url_validator import validate_url, SandboxViolation
 from prowl_bench.sandbox.payload_validator import validate_payload, validate_headers
@@ -33,6 +40,7 @@ log = logging.getLogger("prowl_bench.pipeline")
 # ---------------------------------------------------------------------------
 # Phase 1: ANALYZE
 # ---------------------------------------------------------------------------
+
 
 async def analyze_service(
     spec_content: str,
@@ -75,6 +83,7 @@ async def analyze_service(
 # Phase 2: PLAN
 # ---------------------------------------------------------------------------
 
+
 async def plan_benchmark(analysis: ServiceAnalysis) -> BenchmarkPlan:
     """Have the LLM plan the benchmark based on the analysis."""
     fields = {k: v for k, v in analysis.__dict__.items() if k != "declared_spec"}
@@ -93,6 +102,7 @@ async def plan_benchmark(analysis: ServiceAnalysis) -> BenchmarkPlan:
 # ---------------------------------------------------------------------------
 # Phase 3: EXECUTE
 # ---------------------------------------------------------------------------
+
 
 def _build_auth_headers(analysis: ServiceAnalysis, raw_credential: str) -> dict[str, str]:
     """Build authentication headers from analysis + credential."""
@@ -127,7 +137,7 @@ async def execute_benchmark(
         auth_headers = _build_auth_headers(analysis, raw_credential)
 
     base = analysis.base_url.rstrip("/")
-    tests = plan.tests[:cfg.max_requests_per_benchmark]
+    tests = plan.tests[: cfg.max_requests_per_benchmark]
     if len(plan.tests) > cfg.max_requests_per_benchmark:
         log.warning("Capped benchmark tests from %d to %d", len(plan.tests), cfg.max_requests_per_benchmark)
 
@@ -145,11 +155,19 @@ async def execute_benchmark(
                 headers = validate_headers(headers, raw_credential)
             except SandboxViolation as exc:
                 log.warning("Sandbox blocked request: %s -- %s", url, exc)
-                results.append(BenchmarkExecutionResult(
-                    test_name=test.get("name", endpoint), endpoint=endpoint, method=method,
-                    request_payload=payload, status_code=None, response_body=None,
-                    response_headers={}, latency_ms=0, error=f"SANDBOX_BLOCKED: {exc}",
-                ))
+                results.append(
+                    BenchmarkExecutionResult(
+                        test_name=test.get("name", endpoint),
+                        endpoint=endpoint,
+                        method=method,
+                        request_payload=payload,
+                        status_code=None,
+                        response_body=None,
+                        response_headers={},
+                        latency_ms=0,
+                        error=f"SANDBOX_BLOCKED: {exc}",
+                    )
+                )
                 continue
 
             params = {}
@@ -193,20 +211,35 @@ async def execute_benchmark(
                         "The URL may point to a website page instead of an API endpoint."
                     )
 
-                results.append(BenchmarkExecutionResult(
-                    test_name=test.get("name", endpoint), endpoint=endpoint, method=method,
-                    request_payload=payload, status_code=resp.status_code,
-                    response_body=body, response_headers=dict(resp.headers),
-                    latency_ms=latency_ms, error=error_note,
-                ))
+                results.append(
+                    BenchmarkExecutionResult(
+                        test_name=test.get("name", endpoint),
+                        endpoint=endpoint,
+                        method=method,
+                        request_payload=payload,
+                        status_code=resp.status_code,
+                        response_body=body,
+                        response_headers=dict(resp.headers),
+                        latency_ms=latency_ms,
+                        error=error_note,
+                    )
+                )
 
             except Exception as exc:
                 latency_ms = int((time.monotonic() - start) * 1000)
-                results.append(BenchmarkExecutionResult(
-                    test_name=test.get("name", endpoint), endpoint=endpoint, method=method,
-                    request_payload=payload, status_code=None, response_body=None,
-                    response_headers={}, latency_ms=latency_ms, error=str(exc),
-                ))
+                results.append(
+                    BenchmarkExecutionResult(
+                        test_name=test.get("name", endpoint),
+                        endpoint=endpoint,
+                        method=method,
+                        request_payload=payload,
+                        status_code=None,
+                        response_body=None,
+                        response_headers={},
+                        latency_ms=latency_ms,
+                        error=str(exc),
+                    )
+                )
 
     return results
 
@@ -214,6 +247,7 @@ async def execute_benchmark(
 # ---------------------------------------------------------------------------
 # Phase 4: INTERPRET (multi-model)
 # ---------------------------------------------------------------------------
+
 
 async def interpret_results(
     analysis: ServiceAnalysis,
@@ -225,14 +259,23 @@ async def interpret_results(
 
     results_data = []
     for r in results:
-        results_data.append({
-            "test_name": r.test_name, "endpoint": r.endpoint, "method": r.method,
-            "status_code": r.status_code, "latency_ms": r.latency_ms, "error": r.error,
-            "response_preview": str(r.response_body)[:500] if r.response_body else None,
-            "response_headers": {k: v for k, v in r.response_headers.items()
-                                 if k.lower() in ("content-type", "x-ratelimit-remaining",
-                                                   "x-ratelimit-limit", "retry-after", "x-request-id")},
-        })
+        results_data.append(
+            {
+                "test_name": r.test_name,
+                "endpoint": r.endpoint,
+                "method": r.method,
+                "status_code": r.status_code,
+                "latency_ms": r.latency_ms,
+                "error": r.error,
+                "response_preview": str(r.response_body)[:500] if r.response_body else None,
+                "response_headers": {
+                    k: v
+                    for k, v in r.response_headers.items()
+                    if k.lower()
+                    in ("content-type", "x-ratelimit-remaining", "x-ratelimit-limit", "retry-after", "x-request-id")
+                },
+            }
+        )
 
     user_msg = (
         f"## Service Analysis\n```json\n{json.dumps({'service_type': analysis.service_type, 'pricing_model': analysis.pricing_model, 'capabilities': analysis.capabilities, 'endpoints': analysis.endpoints[:10]}, default=str)}\n```\n\n"
@@ -268,14 +311,23 @@ async def interpret_results_multi(
 
     results_data = []
     for r in results:
-        results_data.append({
-            "test_name": r.test_name, "endpoint": r.endpoint, "method": r.method,
-            "status_code": r.status_code, "latency_ms": r.latency_ms, "error": r.error,
-            "response_preview": str(r.response_body)[:500] if r.response_body else None,
-            "response_headers": {k: v for k, v in r.response_headers.items()
-                                 if k.lower() in ("content-type", "x-ratelimit-remaining",
-                                                   "x-ratelimit-limit", "retry-after", "x-request-id")},
-        })
+        results_data.append(
+            {
+                "test_name": r.test_name,
+                "endpoint": r.endpoint,
+                "method": r.method,
+                "status_code": r.status_code,
+                "latency_ms": r.latency_ms,
+                "error": r.error,
+                "response_preview": str(r.response_body)[:500] if r.response_body else None,
+                "response_headers": {
+                    k: v
+                    for k, v in r.response_headers.items()
+                    if k.lower()
+                    in ("content-type", "x-ratelimit-remaining", "x-ratelimit-limit", "retry-after", "x-request-id")
+                },
+            }
+        )
 
     user_msg = (
         f"## Service Analysis\n```json\n{json.dumps({'service_type': analysis.service_type, 'pricing_model': analysis.pricing_model, 'capabilities': analysis.capabilities, 'endpoints': analysis.endpoints[:10]}, default=str)}\n```\n\n"
@@ -302,10 +354,12 @@ async def interpret_results_multi(
     if len(valid) == 1:
         provider, parsed = valid[0]
         return NormalizedScore(
-            service_id=analysis.service_id, overall=parsed.get("overall", 0),
+            service_id=analysis.service_id,
+            overall=parsed.get("overall", 0),
             dimensions=parsed.get("dimensions", {}),
             pricing_normalized=parsed.get("pricing_normalized", {}),
-            issues=parsed.get("issues", []), recommendations=parsed.get("recommendations", []),
+            issues=parsed.get("issues", []),
+            recommendations=parsed.get("recommendations", []),
             raw_interpretation=json.dumps({"model": provider, "data": parsed}),
         )
 
@@ -323,6 +377,7 @@ async def interpret_results_multi(
 
     model_scores = {}
     from prowl_bench.llm.providers import LLM_PROVIDERS
+
     for provider, d in valid:
         label = LLM_PROVIDERS.get(provider, {}).get("label", provider)
         model_scores[label] = {"overall": d.get("overall", 0), "dimensions": d.get("dimensions", {})}
@@ -330,7 +385,7 @@ async def interpret_results_multi(
     # Merge issues + recommendations (deduplicate)
     all_issues, seen_issues = [], set()
     for _, d in valid:
-        for issue in (d.get("issues") or []):
+        for issue in d.get("issues") or []:
             detail = issue if isinstance(issue, str) else issue.get("detail", str(issue))
             if detail not in seen_issues:
                 seen_issues.add(detail)
@@ -338,7 +393,7 @@ async def interpret_results_multi(
 
     all_recs, seen_recs = [], set()
     for _, d in valid:
-        for rec in (d.get("recommendations") or []):
+        for rec in d.get("recommendations") or []:
             if rec not in seen_recs:
                 seen_recs.add(rec)
                 all_recs.append(rec)
@@ -350,19 +405,27 @@ async def interpret_results_multi(
             break
 
     return NormalizedScore(
-        service_id=analysis.service_id, overall=avg_overall,
-        dimensions=avg_dimensions, pricing_normalized=pricing,
-        issues=all_issues, recommendations=all_recs,
-        raw_interpretation=json.dumps({
-            "multi_model": True, "models_used": [p for p, _ in valid],
-            "model_scores": model_scores, "averaged": True,
-        }),
+        service_id=analysis.service_id,
+        overall=avg_overall,
+        dimensions=avg_dimensions,
+        pricing_normalized=pricing,
+        issues=all_issues,
+        recommendations=all_recs,
+        raw_interpretation=json.dumps(
+            {
+                "multi_model": True,
+                "models_used": [p for p, _ in valid],
+                "model_scores": model_scores,
+                "averaged": True,
+            }
+        ),
     )
 
 
 # ---------------------------------------------------------------------------
 # Full pipeline
 # ---------------------------------------------------------------------------
+
 
 async def run_benchmark(
     url: str,
@@ -378,7 +441,9 @@ async def run_benchmark(
     This is the main entry point for the OSS runner.
     """
     from prowl_bench.templates import (
-        detect_template_from_metadata, get_template, looks_like_mcp,
+        detect_template_from_metadata,
+        get_template,
+        looks_like_mcp,
     )
 
     started_at = datetime.now(timezone.utc).isoformat()
@@ -400,14 +465,20 @@ async def run_benchmark(
     overall, breakdown = compute_score(score.dimensions)
 
     return BenchmarkReport(
-        url=url, name=name, template=slug,
-        overall_score=overall, dimensions=score.dimensions, breakdown=breakdown,
+        url=url,
+        name=name,
+        template=slug,
+        overall_score=overall,
+        dimensions=score.dimensions,
+        breakdown=breakdown,
         pricing_normalized=score.pricing_normalized,
-        issues=score.issues, recommendations=score.recommendations,
+        issues=score.issues,
+        recommendations=score.recommendations,
         execution_results=run.execution_results,
         analysis=run.analysis,
         raw_interpretation=score.raw_interpretation,
-        started_at=started_at, completed_at=completed_at,
+        started_at=started_at,
+        completed_at=completed_at,
         runner_version="0.1.0",
         llm_providers_used=get_available_providers(),
     )
@@ -417,7 +488,9 @@ async def fetch_spec(url: str) -> str:
     """Fetch an OpenAPI spec or docs page from a URL."""
     cfg = get_config()
     async with httpx.AsyncClient(
-        timeout=30.0, headers={"User-Agent": cfg.user_agent}, follow_redirects=True,
+        timeout=30.0,
+        headers={"User-Agent": cfg.user_agent},
+        follow_redirects=True,
     ) as client:
         resp = await client.get(url)
         resp.raise_for_status()

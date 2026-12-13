@@ -1,10 +1,15 @@
 """The URLs a benchmark calls come from the spec, whatever its length."""
+
 import json
 
 import pytest
 
 from prowl_bench.core.spec_digest import (
-    align_plan, declared_base_url, parse_spec, resolve_endpoint, spec_digest,
+    align_plan,
+    declared_base_url,
+    parse_spec,
+    resolve_endpoint,
+    spec_digest,
 )
 
 # Shaped like a real 90 KB spec: servers early, paths far apart, 90 KB overall.
@@ -14,14 +19,20 @@ WEATHER = {
     "info": {"title": "Weather API", "description": PADDING},
     "servers": [{"url": "https://api.weatherapi.com/v1"}],
     "paths": {
-        path: {"get": {
-            "summary": name, "description": PADDING * 3,
-            "parameters": [{"name": "q", "required": True}, {"name": "lang"}],
-        }}
+        path: {
+            "get": {
+                "summary": name,
+                "description": PADDING * 3,
+                "parameters": [{"name": "q", "required": True}, {"name": "lang"}],
+            }
+        }
         for name, path in {
-            "Current": "/current.json", "Forecast": "/forecast.json",
-            "History": "/history.json", "Alerts": "/alerts.json",
-            "Marine": "/marine.json", "Future": "/future.json",
+            "Current": "/current.json",
+            "Forecast": "/forecast.json",
+            "History": "/history.json",
+            "Alerts": "/alerts.json",
+            "Marine": "/marine.json",
+            "Future": "/future.json",
         }.items()
     },
 }
@@ -61,14 +72,17 @@ def test_swagger_2_declares_its_server_with_host_and_base_path():
     assert declared_base_url(spec, "https://acme.com") == "https://api.acme.com/v2"
 
 
-@pytest.mark.parametrize("current,servers,expected", [
-    ("https://www.weatherapi.com", ["https://api.weatherapi.com/v1"], "https://api.weatherapi.com/v1"),
-    ("https://b.acme.com/", ["https://a.acme.com", "https://b.acme.com"], None),
-    ("https://acme.com", ["http://localhost:8080"], None),
-    ("https://acme.com", ["http://10.0.0.1"], None),
-    ("https://acme.com", ["https://{tenant}.acme.com"], None),
-    ("https://acme.com", ["/api"], None),
-])
+@pytest.mark.parametrize(
+    "current,servers,expected",
+    [
+        ("https://www.weatherapi.com", ["https://api.weatherapi.com/v1"], "https://api.weatherapi.com/v1"),
+        ("https://b.acme.com/", ["https://a.acme.com", "https://b.acme.com"], None),
+        ("https://acme.com", ["http://localhost:8080"], None),
+        ("https://acme.com", ["http://10.0.0.1"], None),
+        ("https://acme.com", ["https://{tenant}.acme.com"], None),
+        ("https://acme.com", ["/api"], None),
+    ],
+)
 def test_declared_base_url(current, servers, expected):
     spec = {"servers": [{"url": s} for s in servers], "paths": {"/a": {}}}
     assert declared_base_url(spec, current) == expected
@@ -77,17 +91,20 @@ def test_declared_base_url(current, servers, expected):
 PATHS = ["/current.json", "/forecast.json", "/users/{id}", "/users/{id}/orders"]
 
 
-@pytest.mark.parametrize("endpoint,base_path,expected", [
-    ("/current.json", "/v1", "/current.json"),
-    ("/v1/current.json", "/v1", "/current.json"),
-    ("/v1/current", "/v1", "/current.json"),
-    ("/current?q=London", "/v1", "/current.json?q=London"),
-    ("/users/42", "", "/users/42"),
-    ("/users/42/orders", "", "/users/42/orders"),
-    ("/this-path-does-not-exist", "/v1", None),
-    ("/v1/historical", "/v1", None),
-    ("https://evil.example/x", "", None),
-])
+@pytest.mark.parametrize(
+    "endpoint,base_path,expected",
+    [
+        ("/current.json", "/v1", "/current.json"),
+        ("/v1/current.json", "/v1", "/current.json"),
+        ("/v1/current", "/v1", "/current.json"),
+        ("/current?q=London", "/v1", "/current.json?q=London"),
+        ("/users/42", "", "/users/42"),
+        ("/users/42/orders", "", "/users/42/orders"),
+        ("/this-path-does-not-exist", "/v1", None),
+        ("/v1/historical", "/v1", None),
+        ("https://evil.example/x", "", None),
+    ],
+)
 def test_resolve_endpoint(endpoint, base_path, expected):
     assert resolve_endpoint(endpoint, PATHS, base_path) == expected
 

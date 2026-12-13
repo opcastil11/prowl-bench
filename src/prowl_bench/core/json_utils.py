@@ -1,4 +1,5 @@
 """JSON extraction from LLM responses — handles code fences, trailing commas, etc."""
+
 from __future__ import annotations
 
 import json

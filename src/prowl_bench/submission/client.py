@@ -7,6 +7,7 @@ Three submission paths:
                             CAN change the official score (with displacement guard)
   3. provider.* (separate) — provider-network land-grab and directive flow
 """
+
 from __future__ import annotations
 
 import logging
@@ -46,13 +47,15 @@ def _execution_to_test_results(report: BenchmarkReport) -> list[dict]:
     """Map BenchmarkExecutionResult entries into the protocol's TestResultEntry shape."""
     out: list[dict] = []
     for r in report.execution_results:
-        out.append({
-            "test_case_id": r.test_name or r.endpoint or "unnamed",
-            "passed": bool(r.status_code and 200 <= r.status_code < 300),
-            "actual_status": r.status_code,
-            "latency_ms": r.latency_ms,
-            "error": r.error,
-        })
+        out.append(
+            {
+                "test_case_id": r.test_name or r.endpoint or "unnamed",
+                "passed": bool(r.status_code and 200 <= r.status_code < 300),
+                "actual_status": r.status_code,
+                "latency_ms": r.latency_ms,
+                "error": r.error,
+            }
+        )
     return out
 
 
@@ -90,6 +93,7 @@ async def submit_to_prowl(report: BenchmarkReport) -> dict:
     elapsed_ms: int | None = None
     try:
         from datetime import datetime
+
         if report.started_at and report.completed_at:
             t0 = datetime.fromisoformat(report.started_at.replace("Z", "+00:00"))
             t1 = datetime.fromisoformat(report.completed_at.replace("Z", "+00:00"))
@@ -129,7 +133,9 @@ async def submit_to_prowl(report: BenchmarkReport) -> dict:
             data = resp.json()
             log.info(
                 "Submitted to Prowl: %s (accepted: %s, recorded_score: %s)",
-                data.get("submission_id"), data.get("accepted"), data.get("recorded_score"),
+                data.get("submission_id"),
+                data.get("accepted"),
+                data.get("recorded_score"),
             )
             return data
         elif resp.status_code == 401:
@@ -172,8 +178,11 @@ async def submit_as_vendor(report: BenchmarkReport) -> dict:
         "recommendations": report.recommendations,
         "execution_results": [
             {
-                "test_name": r.test_name, "endpoint": r.endpoint, "method": r.method,
-                "status_code": r.status_code, "latency_ms": r.latency_ms,
+                "test_name": r.test_name,
+                "endpoint": r.endpoint,
+                "method": r.method,
+                "status_code": r.status_code,
+                "latency_ms": r.latency_ms,
                 "error": r.error,
             }
             for r in report.execution_results
@@ -209,7 +218,9 @@ async def submit_as_vendor(report: BenchmarkReport) -> dict:
             data = resp.json()
             log.info(
                 "Vendor benchmark submitted: %s (score: %s, source: %s)",
-                data.get("submission_id"), data.get("current_score"), data.get("benchmark_source"),
+                data.get("submission_id"),
+                data.get("current_score"),
+                data.get("benchmark_source"),
             )
             return data
         elif resp.status_code == 401:

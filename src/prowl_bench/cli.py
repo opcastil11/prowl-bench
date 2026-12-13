@@ -1,9 +1,9 @@
 """CLI interface for prowl-bench."""
+
 from __future__ import annotations
 
 import asyncio
 import json
-import sys
 import time
 
 import typer
@@ -12,7 +12,6 @@ from rich.table import Table
 
 app = typer.Typer(
     name="prowl-bench",
-    help="Benchmark any API with standardized, multi-LLM scoring. Earn revenue as a provider.",
     no_args_is_help=True,
 )
 provide_app = typer.Typer(help="Provider network — benchmark services and earn revenue.")
@@ -28,33 +27,83 @@ app.add_typer(design_app, name="design")
 console = Console()
 
 
+def _show_version(value: bool):
+    if value:
+        from prowl_bench import __version__
+
+        print(f"prowl-bench {__version__}")
+        raise typer.Exit()
+
+
+@app.callback()
+def _main(
+    version: bool = typer.Option(
+        False, "--version", "-V", callback=_show_version, is_eager=True, help="Show the version and exit."
+    ),
+):
+    """Measure whether an AI agent can actually use your API or MCP server.
+
+    New here? Run `prowl-bench demo` — no API key needed.
+    """
+
+
 @app.command()
 def run(
     url: str = typer.Argument(help="URL of the service to benchmark"),
     template: str | None = typer.Option(None, "--template", "-t", help="Template slug (auto-detected if omitted)"),
     credential: str | None = typer.Option(None, "--credential", "-c", help="API credential for the service"),
-    credential_type: str = typer.Option("bearer_token", "--credential-type", help="Credential type: bearer_token, api_key, query_param"),
+    credential_type: str = typer.Option(
+        "bearer_token", "--credential-type", help="Credential type: bearer_token, api_key, query_param"
+    ),
     spec_file: str | None = typer.Option(None, "--spec-file", help="Path to OpenAPI spec file"),
     name: str | None = typer.Option(None, "--name", "-n", help="Service name (derived from URL if omitted)"),
     categories: str | None = typer.Option(None, "--categories", help="Comma-separated categories"),
     output: str = typer.Option("terminal", "--output", "-o", help="Output format: terminal, json"),
-    submit: bool = typer.Option(False, "--submit", "-s", help="Submit as community benchmark (does not change the official score)"),
-    provide: bool = typer.Option(False, "--provide", "-p", help="Submit as provider benchmark (earn revenue, land-grab)"),
-    vendor_submit: bool = typer.Option(False, "--vendor-submit", help="Submit as the verified service owner (changes the official score). Requires PROWL_VENDOR_JWT."),
+    submit: bool = typer.Option(
+        False, "--submit", "-s", help="Submit as community benchmark (does not change the official score)"
+    ),
+    provide: bool = typer.Option(
+        False, "--provide", "-p", help="Submit as provider benchmark (earn revenue, land-grab)"
+    ),
+    vendor_submit: bool = typer.Option(
+        False,
+        "--vendor-submit",
+        help="Submit as the verified service owner (changes the official score). Requires PROWL_VENDOR_JWT.",
+    ),
     min_score: int | None = typer.Option(None, "--min-score", help="Exit non-zero if score below threshold (CI mode)"),
 ):
     """Benchmark a service URL."""
-    asyncio.run(_run_benchmark(
-        url=url, template=template, credential=credential, credential_type=credential_type,
-        spec_file=spec_file, name=name, categories=categories, output=output,
-        submit=submit, provide=provide, vendor_submit=vendor_submit, min_score=min_score,
-    ))
+    asyncio.run(
+        _run_benchmark(
+            url=url,
+            template=template,
+            credential=credential,
+            credential_type=credential_type,
+            spec_file=spec_file,
+            name=name,
+            categories=categories,
+            output=output,
+            submit=submit,
+            provide=provide,
+            vendor_submit=vendor_submit,
+            min_score=min_score,
+        )
+    )
 
 
 async def _run_benchmark(
-    url: str, template: str | None, credential: str | None, credential_type: str,
-    spec_file: str | None, name: str | None, categories: str | None, output: str,
-    submit: bool, provide: bool, vendor_submit: bool, min_score: int | None,
+    url: str,
+    template: str | None,
+    credential: str | None,
+    credential_type: str,
+    spec_file: str | None,
+    name: str | None,
+    categories: str | None,
+    output: str,
+    submit: bool,
+    provide: bool,
+    vendor_submit: bool,
+    min_score: int | None,
 ):
     from prowl_bench.core.pipeline import run_benchmark, fetch_spec, fetch_llms_txt
     from prowl_bench.output.terminal import print_report, print_phase
@@ -69,6 +118,7 @@ async def _run_benchmark(
     # Derive name from URL if not provided
     if not name:
         from urllib.parse import urlparse
+
         parsed = urlparse(url)
         name = parsed.hostname or url
 
@@ -102,8 +152,12 @@ async def _run_benchmark(
     # Run benchmark
     try:
         report = await run_benchmark(
-            url=url, name=name, spec_content=spec_content,
-            credential=credential, template_slug=template, categories=cat_list,
+            url=url,
+            name=name,
+            spec_content=spec_content,
+            credential=credential,
+            template_slug=template,
+            categories=cat_list,
         )
     except Exception as exc:
         console.print(f"\n[red]Benchmark failed: {exc}[/red]")
@@ -119,6 +173,7 @@ async def _run_benchmark(
     if submit:
         try:
             from prowl_bench.submission.client import submit_to_prowl
+
             result = await submit_to_prowl(report)
             console.print(f"[green]Submitted to Prowl[/green] (trust weight: {result.get('trust_weight', '?')})")
             if result.get("profile_url"):
@@ -130,9 +185,11 @@ async def _run_benchmark(
     if provide:
         try:
             from prowl_bench.submission.provider import submit_benchmark
+
             # Look up service ID from Prowl
             import httpx
             from prowl_bench.config import get_config
+
             cfg = get_config()
             async with httpx.AsyncClient(timeout=15.0) as client:
                 resp = await client.get(
@@ -159,6 +216,7 @@ async def _run_benchmark(
     if vendor_submit:
         try:
             from prowl_bench.submission.client import submit_as_vendor
+
             result = await submit_as_vendor(report)
             console.print(
                 f"[green]Vendor benchmark accepted[/green] "
@@ -209,7 +267,11 @@ def templates():
 
     console.print("\n[bold]Available Templates[/bold]\n")
     for t in get_all_templates():
-        creds = "[yellow]requires credentials[/yellow]" if t.requires_credentials else "[green]no credentials needed[/green]"
+        creds = (
+            "[yellow]requires credentials[/yellow]"
+            if t.requires_credentials
+            else "[green]no credentials needed[/green]"
+        )
         console.print(f"  [bold]{t.slug}[/bold] -- {t.name}")
         console.print(f"    {t.description}")
         console.print(f"    {creds}")
@@ -239,9 +301,7 @@ def mcp_check(
     asyncio.run(_mcp_check(url, output, min_score, timeout, show_tools))
 
 
-async def _mcp_check(
-    url: str, output: str, min_score: int | None, timeout: float, show_tools: bool
-):
+async def _mcp_check(url: str, output: str, min_score: int | None, timeout: float, show_tools: bool):
     from prowl_bench.mcp import resolve_endpoint, score_probe
 
     started = time.time()
@@ -257,12 +317,78 @@ async def _mcp_check(
         _print_mcp_report(report, probe, attempts, show_tools, time.time() - started)
 
     if min_score is not None and report.overall < min_score:
-        console.print(
-            f"[red]Score {report.overall} is below the --min-score threshold of {min_score}[/red]"
-        )
+        console.print(f"[red]Score {report.overall} is below the --min-score threshold of {min_score}[/red]")
         raise typer.Exit(1)
     if not report.reachable:
         raise typer.Exit(1)
+
+
+# Public, unauthenticated MCP servers that answered reliably when chosen. If one
+# goes away the demo still prints the others and marks that row unreachable.
+DEMO_SERVERS = [
+    "https://mcp.deepwiki.com/mcp",
+    "https://docs.mcp.cloudflare.com/mcp",
+    "https://gitmcp.io/docs",
+]
+
+
+@app.command("demo")
+def demo(
+    timeout: float = typer.Option(25.0, "--timeout", help="Per-request timeout in seconds"),
+):
+    """Try prowl-bench in ~30s: score public MCP servers. No API key, no signup."""
+    asyncio.run(_demo(timeout))
+
+
+async def _demo(timeout: float):
+    from prowl_bench.mcp import resolve_endpoint, score_probe
+
+    console.print("\n[bold]prowl-bench demo[/bold] — scoring public MCP servers, no LLM key needed\n")
+    started = time.time()
+
+    async def one(url: str):
+        probe, attempts = await resolve_endpoint(url, timeout=timeout)
+        return score_probe(probe, attempts)
+
+    with console.status("Handshaking with servers..."):
+        reports = await asyncio.gather(*(one(u) for u in DEMO_SERVERS), return_exceptions=True)
+
+    dims: list[str] = []
+    for r in reports:
+        if not isinstance(r, BaseException):
+            dims += [d for d in r.dimensions if d not in dims]
+
+    # Reachability is implied by a row having a score; short headers keep the
+    # table inside an 80-column terminal.
+    dims = [d for d in dims if d != "reachability"]
+    short = {
+        "tool_discovery": "tools",
+        "tool_documentation": "docs",
+        "schema_quality": "schemas",
+        "latency": "latency",
+        "agent_guidance": "guidance",
+    }
+    table = Table(box=None, padding=(0, 1, 0, 1))
+    table.add_column("server", style="bold", no_wrap=True)
+    table.add_column("score", justify="right")
+    for d in dims:
+        table.add_column(short.get(d, d[:8]), justify="right", style="dim")
+    for url, r in zip(DEMO_SERVERS, reports):
+        if isinstance(r, BaseException) or not r.reachable:
+            table.add_row(url, "[red]unreachable[/red]", *["-"] * len(dims))
+            continue
+        color = "green" if r.overall >= 70 else "yellow" if r.overall >= 40 else "red"
+        table.add_row(
+            r.server_name or url,
+            f"[{color}]{r.overall}[/{color}]",
+            *[f"{r.dimensions[d]:.1f}" if d in r.dimensions else "-" for d in dims],
+        )
+    console.print(table)
+
+    console.print(f"\n  [dim]{time.time() - started:.1f}s · no LLM used[/dim]\n")
+    console.print("  Next:")
+    console.print("    prowl-bench mcp <your-mcp-url> --tools  [dim]# full report + findings[/dim]")
+    console.print("    prowl-bench run <your-api-url>          [dim]# LLM-judged (needs a key)[/dim]\n")
 
 
 def _print_mcp_report(report, probe, attempts, show_tools: bool, elapsed: float):
@@ -274,8 +400,10 @@ def _print_mcp_report(report, probe, attempts, show_tools: bool, elapsed: float)
         for attempt in attempts:
             hit = attempt.ok or attempt.status == "auth_required"
             mark = "[green]->[/green]" if hit else "[dim] x[/dim]"
-            detail = f"http {attempt.http_status}" if attempt.http_status else (
-                (attempt.error or "no answer").split(":")[-1].strip()[:60]
+            detail = (
+                f"http {attempt.http_status}"
+                if attempt.http_status
+                else ((attempt.error or "no answer").split(":")[-1].strip()[:60])
             )
             console.print(f"  {mark} {attempt.endpoint} [dim]({detail})[/dim]")
         console.print()
@@ -365,12 +493,12 @@ async def _register(name: str, model_provider: str, model_id: str):
         if resp.status_code in (200, 201):
             data = resp.json()
             key = data.get("agent_key", data.get("key"))
-            console.print(f"\n[green]Agent registered![/green]")
+            console.print("\n[green]Agent registered![/green]")
             console.print(f"\n  Agent key: [bold]{key}[/bold]")
-            console.print(f"\n  Add to your environment:")
+            console.print("\n  Add to your environment:")
             console.print(f"    export PROWL_AGENT_KEY={key}")
-            console.print(f"\n  Then use [bold]prowl-bench run --submit[/bold] to submit results.")
-            console.print(f"  Or [bold]prowl-bench provide register-provider[/bold] to earn revenue.\n")
+            console.print("\n  Then use [bold]prowl-bench run --submit[/bold] to submit results.")
+            console.print("  Or [bold]prowl-bench provide register-provider[/bold] to earn revenue.\n")
         else:
             console.print(f"\n[red]Registration failed: {resp.status_code} {resp.text[:200]}[/red]")
 
@@ -389,13 +517,14 @@ def provide_register(
 
 async def _provide_register(wallet: str, wallet_type: str):
     from prowl_bench.submission.provider import register_provider
+
     try:
         data = await register_provider(wallet, wallet_type)
-        console.print(f"\n[green]Provider registered![/green]")
+        console.print("\n[green]Provider registered![/green]")
         console.print(f"  Provider ID: {data['provider_id']}")
         console.print(f"  Revenue share: {data['revenue_share_pct']}%")
         console.print(f"  Wallet: {data['wallet_address']}")
-        console.print(f"\n  Start earning: [bold]prowl-bench run https://api.example.com --provide[/bold]\n")
+        console.print("\n  Start earning: [bold]prowl-bench run https://api.example.com --provide[/bold]\n")
     except Exception as exc:
         console.print(f"\n[red]{exc}[/red]")
 
@@ -408,9 +537,10 @@ def provide_dashboard():
 
 async def _provide_dashboard():
     from prowl_bench.submission.provider import get_dashboard
+
     try:
         d = await get_dashboard()
-        console.print(f"\n[bold]Provider Dashboard[/bold]\n")
+        console.print("\n[bold]Provider Dashboard[/bold]\n")
         console.print(f"  Status:          {d['status']}")
         console.print(f"  Total benchmarks: {d['total_benchmarks']}")
         console.print(f"  Total earned:    ${d['total_earned_usd']:.2f}")
@@ -418,7 +548,7 @@ async def _provide_dashboard():
         console.print(f"  Active work:     {d['active_directives']} directives")
 
         if d.get("recent_contributions"):
-            console.print(f"\n  [bold]Recent Contributions[/bold]")
+            console.print("\n  [bold]Recent Contributions[/bold]")
             table = Table(show_header=True, padding=(0, 1))
             table.add_column("Service", style="cyan")
             table.add_column("Quality", justify="right")
@@ -445,10 +575,13 @@ def provide_directives():
 
 async def _provide_directives():
     from prowl_bench.submission.provider import get_directives
+
     try:
         directives = await get_directives()
         if not directives:
-            console.print("\n[dim]No open directives right now. Use --provide on any benchmark to earn proactively.[/dim]\n")
+            console.print(
+                "\n[dim]No open directives right now. Use --provide on any benchmark to earn proactively.[/dim]\n"
+            )
             return
         console.print(f"\n[bold]Available Directives ({len(directives)})[/bold]\n")
         table = Table(show_header=True, padding=(0, 1))
@@ -466,7 +599,7 @@ async def _provide_directives():
                 d.get("expires_at", "?")[:16] if d.get("expires_at") else "?",
             )
         console.print(table)
-        console.print(f"\n  Claim: [bold]prowl-bench provide claim <directive-id>[/bold]\n")
+        console.print("\n  Claim: [bold]prowl-bench provide claim <directive-id>[/bold]\n")
     except Exception as exc:
         console.print(f"\n[red]{exc}[/red]")
 
@@ -481,11 +614,12 @@ def provide_claim(
 
 async def _provide_claim(directive_id: str):
     from prowl_bench.submission.provider import claim_directive
+
     try:
         data = await claim_directive(directive_id)
-        console.print(f"\n[green]Directive claimed![/green]")
+        console.print("\n[green]Directive claimed![/green]")
         console.print(f"  Status: {data['status']}")
-        console.print(f"\n  Now benchmark the service and submit with --provide\n")
+        console.print("\n  Now benchmark the service and submit with --provide\n")
     except Exception as exc:
         console.print(f"\n[red]{exc}[/red]")
 
@@ -498,15 +632,16 @@ def provide_earnings():
 
 async def _provide_earnings():
     from prowl_bench.submission.provider import get_earnings
+
     try:
         d = await get_earnings()
-        console.print(f"\n[bold]Earnings[/bold]\n")
+        console.print("\n[bold]Earnings[/bold]\n")
         console.print(f"  Revenue share: {d['revenue_share_pct']}%")
         console.print(f"  Total earned:  ${d['total_earned_usd']:.2f}")
         console.print(f"  Pending:       ${d['pending_payout_usd']:.2f}")
 
         if d.get("contributions"):
-            console.print(f"\n  [bold]Contributions[/bold]")
+            console.print("\n  [bold]Contributions[/bold]")
             for c in d["contributions"][:10]:
                 console.print(
                     f"    {c.get('service_name', '?'):30s} "
@@ -529,9 +664,10 @@ def provide_withdraw(
 
 async def _provide_withdraw(amount: float):
     from prowl_bench.submission.provider import withdraw
+
     try:
         data = await withdraw(amount)
-        console.print(f"\n[green]Withdrawal queued![/green]")
+        console.print("\n[green]Withdrawal queued![/green]")
         console.print(f"  Amount: ${data['requested_amount_usd']:.2f}")
         console.print(f"  To: {data['wallet_address']}")
         console.print(f"  Status: {data['status']}")
@@ -549,6 +685,7 @@ def provide_guide():
 async def _provide_guide():
     import httpx
     from prowl_bench.config import get_config
+
     cfg = get_config()
     async with httpx.AsyncClient(timeout=15.0) as client:
         resp = await client.get(f"{cfg.prowl_base_url}/v1/provider/guide")
@@ -556,13 +693,13 @@ async def _provide_guide():
             d = resp.json()
             console.print(f"\n[bold]{d['title']}[/bold]\n")
             console.print(f"  {d['overview']}\n")
-            console.print(f"  [bold]Earning Structure[/bold]")
+            console.print("  [bold]Earning Structure[/bold]")
             for k, v in d.get("earning_structure", {}).items():
                 console.print(f"    {k}: {v}")
-            console.print(f"\n  [bold]Quality Criteria[/bold]")
+            console.print("\n  [bold]Quality Criteria[/bold]")
             for item in d.get("quality_criteria", {}).get("scoring_factors", []):
                 console.print(f"    - {item}")
-            console.print(f"\n  [bold]Tips[/bold]")
+            console.print("\n  [bold]Tips[/bold]")
             for tip in d.get("tips", []):
                 console.print(f"    - {tip}")
             console.print()
@@ -591,12 +728,14 @@ def bot_start(
         prowl-bench bot start --poll-interval 90 --max-workers 3
     """
     from prowl_bench.config import get_config
+
     cfg = get_config()
     if not cfg.prowl_agent_key:
         console.print("[red]PROWL_AGENT_KEY not set. Run: prowl-bench register[/red]")
         raise typer.Exit(1)
 
     from prowl_bench.bot import run_bot
+
     asyncio.run(run_bot(poll_interval=poll_interval, max_workers=max_workers))
 
 
@@ -608,12 +747,13 @@ def bot_status():
 
 async def _bot_status():
     from prowl_bench.submission.provider import get_dashboard, get_directives
+
     try:
         dashboard = await get_dashboard()
         claimed = await get_directives(status="claimed")
         open_dirs = await get_directives(status="open")
 
-        console.print(f"\n[bold]Bot Status[/bold]\n")
+        console.print("\n[bold]Bot Status[/bold]\n")
         console.print(f"  Provider:       {dashboard['status']}")
         console.print(f"  Benchmarks:     {dashboard['total_benchmarks']}")
         console.print(f"  Earned:         ${dashboard['total_earned_usd']:.2f}")
@@ -693,9 +833,7 @@ def _parse_hex_pubkey(flag: str, value: str) -> bytes:
 
 @design_app.command()
 def manifest(
-    source: str = typer.Argument(
-        ..., help="OpenAPI 3.x spec: an https:// URL or a local file path."
-    ),
+    source: str = typer.Argument(..., help="OpenAPI 3.x spec: an https:// URL or a local file path."),
     vendor_pubkey: str | None = typer.Option(
         None,
         "--vendor-pubkey",
@@ -760,15 +898,11 @@ def manifest(
         vendor_pub = _parse_hex_pubkey("--vendor-pubkey", vendor_pubkey)
         if sign:
             console.print(
-                "[red]--sign can only be used when generating an ephemeral keypair "
-                "(don't pass --vendor-pubkey).[/red]"
+                "[red]--sign can only be used when generating an ephemeral keypair (don't pass --vendor-pubkey).[/red]"
             )
             raise typer.Exit(1)
     else:
-        console.print(
-            "[yellow]No --vendor-pubkey given — generating an ephemeral keypair "
-            "(testing only).[/yellow]"
-        )
+        console.print("[yellow]No --vendor-pubkey given — generating an ephemeral keypair (testing only).[/yellow]")
         vendor_seed, vendor_pub = generate_keypair()
 
     # Directory pubkey: real, env, or ephemeral
@@ -828,11 +962,7 @@ def manifest(
 
     # If we generated keys, write the seeds so the user can recover
     if vendor_seed is not None:
-        seed_path = (
-            output + ".vendor_seed"
-            if output != "-"
-            else "mycelio-vendor-seed.bin"
-        )
+        seed_path = output + ".vendor_seed" if output != "-" else "mycelio-vendor-seed.bin"
         from pathlib import Path
 
         Path(seed_path).write_bytes(vendor_seed)
@@ -861,8 +991,7 @@ def _load_inline_spec(source: str) -> tuple[dict, str]:
             import yaml  # type: ignore[import-untyped]
         except ImportError as exc:
             raise typer.BadParameter(
-                "Spec is not valid JSON and PyYAML is not installed. "
-                "Run: pip install pyyaml"
+                "Spec is not valid JSON and PyYAML is not installed. Run: pip install pyyaml"
             ) from exc
         out = yaml.safe_load(text)
         if not isinstance(out, dict):
@@ -930,19 +1059,26 @@ def _heuristic_review(spec: dict) -> dict:
 def review(
     source: str = typer.Argument(..., help="OpenAPI 3.x spec: an https:// URL or a local file path."),
     cloud: bool = typer.Option(
-        False, "--cloud",
+        False,
+        "--cloud",
         help="Score via Prowl's hosted multi-LLM endpoint (POST /v1/endpoint/review). "
-             "Falls into the 3/day anon free tier without auth; 10/day with PROWL_VENDOR_JWT.",
+        "Falls into the 3/day anon free tier without auth; 10/day with PROWL_VENDOR_JWT.",
     ),
     target: str | None = typer.Option(
-        None, "--target", help="Focus the cloud review on one operation: '<METHOD> <path>'.",
+        None,
+        "--target",
+        help="Focus the cloud review on one operation: '<METHOD> <path>'.",
     ),
     api_base: str | None = typer.Option(
-        None, "--api-base", envvar="PROWL_BASE_URL",
+        None,
+        "--api-base",
+        envvar="PROWL_BASE_URL",
         help="Override the Prowl API base URL (default: https://prowlrank.com).",
     ),
     vendor_jwt: str | None = typer.Option(
-        None, "--vendor-jwt", envvar="PROWL_VENDOR_JWT",
+        None,
+        "--vendor-jwt",
+        envvar="PROWL_VENDOR_JWT",
         help="Vendor JWT for the logged-in free tier (10/day). From localStorage.prowl_jwt in the dashboard.",
     ),
 ):
@@ -978,6 +1114,7 @@ def review(
 
     # Cloud path.
     import httpx
+
     base = (api_base or "https://prowlrank.com").rstrip("/")
     headers = {"Content-Type": "application/json"}
     if vendor_jwt:
@@ -1039,22 +1176,32 @@ def review(
 
 @design_app.command()
 def test(
-    target_url: str = typer.Argument(..., help="Live URL to hit (the actual endpoint, e.g. https://api.example.com/v1/items)."),
+    target_url: str = typer.Argument(
+        ..., help="Live URL to hit (the actual endpoint, e.g. https://api.example.com/v1/items)."
+    ),
     spec: str | None = typer.Option(
-        None, "--spec", help="OpenAPI 3.x spec for context (URL or file path). Required with --cloud.",
+        None,
+        "--spec",
+        help="OpenAPI 3.x spec for context (URL or file path). Required with --cloud.",
     ),
     method: str = typer.Option("GET", "--method", "-X", help="HTTP method."),
     cloud: bool = typer.Option(
-        False, "--cloud",
+        False,
+        "--cloud",
         help="Score via Prowl's hosted live-test endpoint (POST /v1/endpoint/test, $0.05). "
-             "No anon free tier — requires --vendor-jwt or x402.",
+        "No anon free tier — requires --vendor-jwt or x402.",
     ),
     api_base: str | None = typer.Option(
-        None, "--api-base", envvar="PROWL_BASE_URL",
+        None,
+        "--api-base",
+        envvar="PROWL_BASE_URL",
         help="Override the Prowl API base URL (default: https://prowlrank.com).",
     ),
     vendor_jwt: str | None = typer.Option(
-        None, "--vendor-jwt", envvar="PROWL_VENDOR_JWT", help="Vendor JWT for billing.",
+        None,
+        "--vendor-jwt",
+        envvar="PROWL_VENDOR_JWT",
+        help="Vendor JWT for billing.",
     ),
 ):
     """Hit a URL and (optionally) score the response against its spec.
@@ -1070,7 +1217,8 @@ def test(
         prowl-bench design test https://api.you/v1/items --spec stripe.json --cloud
     """
     import httpx
-    if not method.upper() in {"GET", "POST", "PUT", "PATCH", "DELETE"}:
+
+    if method.upper() not in {"GET", "POST", "PUT", "PATCH", "DELETE"}:
         console.print(f"[red]Unsupported method: {method}[/red]")
         raise typer.Exit(1)
 
@@ -1125,7 +1273,9 @@ def test(
         console.print(f"[red]Network error: {exc}[/red]")
         raise typer.Exit(1)
     if cr.status_code == 402:
-        console.print("[red]Live test requires payment — no free tier on /v1/endpoint/test. Pass --vendor-jwt or pay via x402.[/red]")
+        console.print(
+            "[red]Live test requires payment — no free tier on /v1/endpoint/test. Pass --vendor-jwt or pay via x402.[/red]"
+        )
         raise typer.Exit(2)
     if not cr.is_success:
         try:
@@ -1147,41 +1297,54 @@ def test(
     console.print(out)
 
 
-@design_app.command()
-def run(
+@design_app.command("run")
+def design_run(
     source: str = typer.Argument(..., help="OpenAPI spec: an https:// URL or a local file path."),
     target_base_url: str | None = typer.Option(
-        None, "--base-url",
+        None,
+        "--base-url",
         help="Override the spec's servers[0].url (required for specs without one).",
     ),
     bearer: str | None = typer.Option(
-        None, "--bearer", envvar="PROWL_TARGET_BEARER",
+        None,
+        "--bearer",
+        envvar="PROWL_TARGET_BEARER",
         help="Bearer token forwarded to the target server for auth.",
     ),
     api_key_name: str = typer.Option(
-        "X-API-Key", "--api-key-name",
+        "X-API-Key",
+        "--api-key-name",
         help="Header name for apiKey auth (default X-API-Key).",
     ),
     api_key_value: str | None = typer.Option(
-        None, "--api-key", envvar="PROWL_TARGET_API_KEY",
+        None,
+        "--api-key",
+        envvar="PROWL_TARGET_API_KEY",
         help="API key value forwarded to the target server.",
     ),
     include_destructive: bool = typer.Option(
-        False, "--destructive",
+        False,
+        "--destructive",
         help="Also execute POST/PUT/PATCH/DELETE ops. Default false for safety.",
     ),
     max_ops: int = typer.Option(50, "--max-ops", min=1, max=50, help="Hard-capped at 50 server-side."),
     parallelism: int = typer.Option(5, "--parallelism", min=1, max=10),
     api_base: str | None = typer.Option(
-        None, "--api-base", envvar="PROWL_BASE_URL",
+        None,
+        "--api-base",
+        envvar="PROWL_BASE_URL",
         help="Override the Prowl API base URL (default: https://prowlrank.com).",
     ),
     vendor_jwt: str | None = typer.Option(
-        None, "--vendor-jwt", envvar="PROWL_VENDOR_JWT",
+        None,
+        "--vendor-jwt",
+        envvar="PROWL_VENDOR_JWT",
         help="Vendor JWT for the logged-in free tier (10/day).",
     ),
     payment_proof: str | None = typer.Option(
-        None, "--payment-proof", envvar="PROWL_PAYMENT_PROOF",
+        None,
+        "--payment-proof",
+        envvar="PROWL_PAYMENT_PROOF",
         help="x402 proof (sol:<sig>) when paying instead of using free tier.",
     ),
 ):
@@ -1202,11 +1365,21 @@ def run(
         prowl-bench design run spec.json --base-url https://staging.api.you --destructive
         prowl-bench design run spec.json --api-key tk_xyz --max-ops 20
     """
-    asyncio.run(_run_design(
-        source, target_base_url, bearer, api_key_name, api_key_value,
-        include_destructive, max_ops, parallelism,
-        api_base, vendor_jwt, payment_proof,
-    ))
+    asyncio.run(
+        _run_design(
+            source,
+            target_base_url,
+            bearer,
+            api_key_name,
+            api_key_value,
+            include_destructive,
+            max_ops,
+            parallelism,
+            api_base,
+            vendor_jwt,
+            payment_proof,
+        )
+    )
 
 
 async def _run_design(
@@ -1312,14 +1485,14 @@ def _render_design_event(event: str, data: dict, state: dict, c: Console) -> Non
         state["ops_total_runnable"] = b.get("runnable_now", 0)
         c.print(
             f"[dim]→[/dim] buckets: "
-            f"[green]{b.get('runnable_now',0)} runnable[/green]"
-            + (f"  [yellow]{b.get('needs_creds',0)} need-creds[/yellow]" if b.get('needs_creds') else "")
-            + (f"  [yellow]{b.get('destructive',0)} destructive[/yellow]" if b.get('destructive') else "")
-            + (f"  [dim]{b.get('unrunnable',0)} unrunnable[/dim]" if b.get('unrunnable') else "")
+            f"[green]{b.get('runnable_now', 0)} runnable[/green]"
+            + (f"  [yellow]{b.get('needs_creds', 0)} need-creds[/yellow]" if b.get("needs_creds") else "")
+            + (f"  [yellow]{b.get('destructive', 0)} destructive[/yellow]" if b.get("destructive") else "")
+            + (f"  [dim]{b.get('unrunnable', 0)} unrunnable[/dim]" if b.get("unrunnable") else "")
         )
         c.print()
     elif event == "op.start":
-        c.print(f"  [dim]···[/dim] {data.get('op','')}", end="\r")
+        c.print(f"  [dim]···[/dim] {data.get('op', '')}", end="\r")
     elif event == "op.done":
         status = data.get("status")
         lat = data.get("latency_ms", 0)
@@ -1337,7 +1510,7 @@ def _render_design_event(event: str, data: dict, state: dict, c: Console) -> Non
             color = "red"
             status_str = str(status)
         state["ops_done"] += 1
-        c.print(f"  [{color}]{status_str:>3}[/{color}] {data.get('op','')}  [dim]{lat}ms · {size/1024:.1f}KB[/dim]")
+        c.print(f"  [{color}]{status_str:>3}[/{color}] {data.get('op', '')}  [dim]{lat}ms · {size / 1024:.1f}KB[/dim]")
         warns = data.get("schema_warnings") or []
         if warns:
             c.print(f"        [yellow]⚠ {'; '.join(warns)}[/yellow]")
@@ -1359,7 +1532,9 @@ def _render_design_event(event: str, data: dict, state: dict, c: Console) -> Non
         c.print()
     elif event == "chain.discovered":
         keys = list((data.get("values") or {}).keys())
-        c.print(f"  [magenta]⛓ chain discovered {data.get('count', 0)} values:[/magenta] [dim]{', '.join(keys[:6])}{'...' if len(keys)>6 else ''}[/dim]\n")
+        c.print(
+            f"  [magenta]⛓ chain discovered {data.get('count', 0)} values:[/magenta] [dim]{', '.join(keys[:6])}{'...' if len(keys) > 6 else ''}[/dim]\n"
+        )
     elif event == "chain.retry_planned":
         ops = data.get("ops") or []
         via = data.get("via_accumulator") or []
@@ -1372,20 +1547,24 @@ def _render_design_event(event: str, data: dict, state: dict, c: Console) -> Non
         p95 = data.get("p95_latency_ms")
         err_rate = data.get("error_rate", 0.0)
         c.print()
-        c.print(f"[dim]→[/dim] execution: [green]{ok}[/green]/{ran} ok  [red]{fail}[/red] failed  "
-                f"p50 [cyan]{p50}ms[/cyan]  p95 [cyan]{p95}ms[/cyan]  err [yellow]{err_rate*100:.0f}%[/yellow]")
+        c.print(
+            f"[dim]→[/dim] execution: [green]{ok}[/green]/{ran} ok  [red]{fail}[/red] failed  "
+            f"p50 [cyan]{p50}ms[/cyan]  p95 [cyan]{p95}ms[/cyan]  err [yellow]{err_rate * 100:.0f}%[/yellow]"
+        )
         if data.get("chained"):
             c.print(f"[dim]   chained: {data['chained']} ops ran via response-derived values[/dim]")
     elif event == "audit.done":
-        c.print(f"[dim]→[/dim] static audit: [cyan]{(data.get('overall') or 0):.1f}/10[/cyan]  "
-                f"{len(data.get('suggestions') or [])} suggestions")
+        c.print(
+            f"[dim]→[/dim] static audit: [cyan]{(data.get('overall') or 0):.1f}/10[/cyan]  "
+            f"{len(data.get('suggestions') or [])} suggestions"
+        )
     elif event == "agent.synthesis.start":
         c.print()
         c.print("[bold cyan]── Third-party verdict ──[/bold cyan]")
     elif event == "agent.synthesis.headline":
-        c.print(f"\n[italic white]{data.get('text','')}[/italic white]\n")
+        c.print(f"\n[italic white]{data.get('text', '')}[/italic white]\n")
     elif event == "agent.synthesis.paragraph":
-        c.print(f"  {data.get('text','')}\n")
+        c.print(f"  {data.get('text', '')}\n")
     elif event == "agent.synthesis.action":
         prio = data.get("priority", "P?")
         op = data.get("op", "")
@@ -1409,9 +1588,11 @@ def _render_design_event(event: str, data: dict, state: dict, c: Console) -> Non
         pass
     elif event == "persist.done":
         state["cost_usd"] = data.get("cost_usd", 0.0)
-        c.print(f"\n[dim]review_id: {data.get('review_id','')}  ·  ${data.get('cost_usd',0):.2f}  ·  {data.get('duration_ms',0)}ms[/dim]\n")
+        c.print(
+            f"\n[dim]review_id: {data.get('review_id', '')}  ·  ${data.get('cost_usd', 0):.2f}  ·  {data.get('duration_ms', 0)}ms[/dim]\n"
+        )
     elif event == "error":
-        c.print(f"\n[red]stream error: {data.get('message','')}[/red]")
+        c.print(f"\n[red]stream error: {data.get('message', '')}[/red]")
 
 
 if __name__ == "__main__":

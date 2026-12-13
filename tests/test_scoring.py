@@ -1,4 +1,5 @@
 """Tests for the scoring engine."""
+
 from prowl_bench.core.scoring import compute_score, WEIGHTS
 
 
@@ -46,24 +47,36 @@ def test_unmeasured_dimensions_do_not_drag_the_average_down():
     the way — this test is about the average, not the cap.
     """
     measured = {
-        "token_efficiency": 9.0, "first_try_success": 9.0,
-        "latency": 9.0, "consistency": 9.0,
+        "token_efficiency": 9.0,
+        "first_try_success": 9.0,
+        "latency": 9.0,
+        "consistency": 9.0,
     }
     partial, _ = compute_score(measured)
-    full, _ = compute_score({
-        **measured, "error_clarity": 9.0, "doc_quality": 9.0,
-        "response_parseability": 9.0, "auth_simplicity": 9.0,
-    })
+    full, _ = compute_score(
+        {
+            **measured,
+            "error_clarity": 9.0,
+            "doc_quality": 9.0,
+            "response_parseability": 9.0,
+            "auth_simplicity": 9.0,
+        }
+    )
     assert partial == full == 90
 
 
 def test_the_cap_still_bites_when_an_operational_dimension_is_missing():
     """Renormalising must not become a way to launder away the 85 cap."""
-    overall, _ = compute_score({
-        "token_efficiency": 9.0, "first_try_success": 9.0,
-        "response_parseability": 9.0, "doc_quality": 9.0,
-        "auth_simplicity": 9.0, "latency": 9.0,  # no `consistency`
-    })
+    overall, _ = compute_score(
+        {
+            "token_efficiency": 9.0,
+            "first_try_success": 9.0,
+            "response_parseability": 9.0,
+            "doc_quality": 9.0,
+            "auth_simplicity": 9.0,
+            "latency": 9.0,  # no `consistency`
+        }
+    )
     assert overall == 85
 
 
