@@ -19,9 +19,15 @@ echo "prowl-bench $version"
 ! git rev-parse -q --verify "refs/tags/$tag" >/dev/null || { echo "tag $tag already exists"; exit 1; }
 curl -sf "https://pypi.org/pypi/prowl-bench/$version/json" >/dev/null && { echo "$version already on PyPI"; exit 1; }
 
-uv run --extra dev ruff check src tests
-uv run --extra dev ruff format --check src tests
-uv run --extra dev pytest tests -q
+# A throwaway venv with only [dev]: `uv run` would try to resolve the
+# [design] extra too, and mycelio is not on PyPI.
+check=$(mktemp -d)
+uv venv -q "$check/venv"
+uv pip install -q --python "$check/venv/bin/python" -e ".[dev]"
+"$check/venv/bin/ruff" check src tests
+"$check/venv/bin/ruff" format --check src tests
+"$check/venv/bin/python" -m pytest tests -q
+rm -rf "$check"
 
 rm -rf dist && uv build
 tmp=$(mktemp -d)
