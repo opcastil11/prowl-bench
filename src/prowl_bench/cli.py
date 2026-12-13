@@ -388,7 +388,43 @@ async def _demo(timeout: float):
     console.print(f"\n  [dim]{time.time() - started:.1f}s · no LLM used[/dim]\n")
     console.print("  Next:")
     console.print("    prowl-bench mcp <your-mcp-url> --tools  [dim]# full report + findings[/dim]")
-    console.print("    prowl-bench run <your-api-url>          [dim]# LLM-judged (needs a key)[/dim]\n")
+    console.print("    prowl-bench run <your-api-url>          [dim]# LLM-judged (needs a key)[/dim]")
+    console.print("    prowl-bench ui                          [dim]# the same, in your browser[/dim]\n")
+
+
+@app.command("ui")
+def mcp_ui(
+    port: int = typer.Option(8765, "--port", "-p", help="Local port (binds to 127.0.0.1 only)"),
+    timeout: float = typer.Option(20.0, "--timeout", help="Per-request timeout in seconds"),
+    open_browser: bool = typer.Option(True, "--open/--no-open", help="Open the page in your browser"),
+    url: str | None = typer.Argument(None, help="Optional MCP URL to score as soon as the page opens"),
+):
+    """Open a local web UI: paste an MCP URL, get the scorecard, compare servers.
+
+    Same deterministic check as `prowl-bench mcp`, with a leaderboard of what
+    you scored, the tool list, a README badge and a CI command. Runs on your
+    machine; nothing is sent anywhere but the server you score.
+    """
+    import webbrowser
+    from urllib.parse import quote
+
+    from prowl_bench.ui import make_server
+
+    try:
+        httpd = make_server(port, timeout, DEMO_SERVERS)
+    except OSError as exc:
+        console.print(f"[red]Port {port} is busy ({exc.strerror}). Try --port {port + 1}.[/red]")
+        raise typer.Exit(1) from exc
+    page = f"http://127.0.0.1:{httpd.server_port}/" + (f"?url={quote(url, safe='')}" if url else "")
+    console.print(f"\n  [bold]prowl-bench ui[/bold] → [link={page}]{page}[/link]   [dim](Ctrl+C to stop)[/dim]\n")
+    if open_browser:
+        webbrowser.open(page)
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        console.print("  stopped")
+    finally:
+        httpd.server_close()
 
 
 def _print_mcp_report(report, probe, attempts, show_tools: bool, elapsed: float):

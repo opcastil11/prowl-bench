@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>prowl-bench · MCP agent-readiness</title>
+<style>
+:root{
+  --bg:#f7f7f5;--panel:#fff;--ink:#16181d;--muted:#5f6670;--faint:#e6e6e1;--line:#dcdcd5;
+  --accent:#4b3fd6;--accent-ink:#fff;--good:#1f8a4c;--warn:#a86b00;--bad:#c4302b;--track:#ecece7;
+  --mono:ui-monospace,SFMono-Regular,"JetBrains Mono",Menlo,Consolas,monospace;
+  --sans:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0f1115;--panel:#171a20;--ink:#eceef2;--muted:#9aa1ad;--faint:#232730;--line:#2c313b;
+  --accent:#8c82ff;--accent-ink:#0f1115;--good:#4cc47f;--warn:#e0a531;--bad:#ff6b63;--track:#262a33;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+main{max-width:980px;margin:0 auto;padding:40px 20px 80px}
+header{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.brand{font:700 20px var(--mono);letter-spacing:-.02em}
+.brand b{color:var(--accent)}
+.ver{font:12px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:99px;padding:1px 8px}
+header nav{margin-left:auto;display:flex;gap:16px;font-size:13px}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.15;letter-spacing:-.025em;margin:36px 0 8px;font-weight:700}
+.lede{color:var(--muted);margin:0 0 24px;max-width:640px}
+form{display:flex;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+form:focus-within{border-color:var(--accent)}
+input[type=url]{flex:1;min-width:0;border:0;background:transparent;color:var(--ink);font:15px var(--mono);padding:10px 12px;outline:none}
+button{font:600 14px var(--sans);border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:8px 14px;cursor:pointer}
+button:hover{border-color:var(--muted)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);padding:10px 20px}
+button.primary:disabled{opacity:.55;cursor:progress}
+button.small{font-size:12px;padding:5px 10px;font-weight:500}
+.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 0;font-size:13px;color:var(--muted)}
+.chip{font:12px var(--mono);border:1px dashed var(--line);border-radius:99px;padding:4px 10px;background:transparent;color:var(--ink);font-weight:400}
+.chip:hover{border-style:solid;border-color:var(--accent)}
+.note{font-size:12px;color:var(--muted);margin-top:10px}
+section{margin-top:36px}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 12px;font-weight:600;display:flex;align-items:center;gap:10px}
+h2 .grow{flex:1}
+table.board{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.board th,.board td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--faint);font-size:14px}
+.board th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+.board tr:last-child td{border-bottom:0}
+.board tbody tr{cursor:pointer}.board tbody tr:hover{background:var(--faint)}
+.board td.num{font:600 14px var(--mono);text-align:right;width:70px}
+.board td.url{font:13px var(--mono);color:var(--muted);max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.spark{display:inline-block;height:6px;border-radius:3px;background:var(--track);width:120px;vertical-align:middle;overflow:hidden}
+.spark i{display:block;height:100%}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:24px;margin-bottom:18px;scroll-margin-top:20px}
+.card.pending{display:flex;align-items:center;gap:14px;color:var(--muted)}
+.spin{width:18px;height:18px;border:2px solid var(--track);border-top-color:var(--accent);border-radius:50%;animation:s .8s linear infinite}
+@keyframes s{to{transform:rotate(360deg)}}
+.top{display:grid;grid-template-columns:auto 1fr;gap:24px;align-items:center}
+.ring{width:112px;height:112px;position:relative}
+.ring svg{transform:rotate(-90deg)}
+.ring .v{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring .v b{font:700 34px var(--mono);letter-spacing:-.04em;line-height:1}
+.ring .v span{font-size:11px;color:var(--muted)}
+.title{font-size:20px;font-weight:700;letter-spacing:-.01em;margin:0}
+.endpoint{font:13px var(--mono);color:var(--muted);word-break:break-all;margin:2px 0 10px}
+.meta{display:flex;flex-wrap:wrap;gap:6px}
+.tag{font:12px var(--mono);background:var(--faint);border-radius:6px;padding:2px 8px;color:var(--muted)}
+.verdict{margin:12px 0 0;font-size:14px}
+.dims{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px 28px;margin:24px 0 4px}
+.dim .row{display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px}
+.dim .row b{font-weight:600}.dim .row span{font:600 13px var(--mono)}
+.bar{height:8px;background:var(--track);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:4px;transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.dim p{margin:5px 0 0;font-size:12px;color:var(--muted)}
+h3{font-size:14px;margin:26px 0 10px;display:flex;align-items:center;gap:8px}
+h3 .count{font:12px var(--mono);color:var(--muted);font-weight:400}
+.finding{border-left:3px solid var(--line);padding:6px 0 6px 14px;margin:0 0 10px}
+.finding.critical,.finding.high{border-color:var(--bad)}.finding.medium{border-color:var(--warn)}.finding.low{border-color:var(--muted)}
+.sev{font:600 10px var(--mono);text-transform:uppercase;letter-spacing:.06em;margin-right:8px}
+.finding.critical .sev,.finding.high .sev{color:var(--bad)}.finding.medium .sev{color:var(--warn)}.finding.low .sev{color:var(--muted)}
+.finding .fix{font-size:13px;color:var(--muted);margin-top:2px}
+.clean{color:var(--good);font-size:14px}
+details.tools summary{cursor:pointer;font-weight:600;font-size:14px;margin:26px 0 10px;list-style:none}
+details.tools summary::-webkit-details-marker{display:none}
+details.tools summary:before{content:"▸ ";color:var(--muted)}details[open].tools summary:before{content:"▾ "}
+.tool{padding:10px 0;border-top:1px solid var(--faint)}
+.tool code{font:600 13px var(--mono)}
+.tool .d{font-size:13px;color:var(--muted);margin-top:2px}
+.args{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.arg{font:11px var(--mono);border:1px solid var(--line);border-radius:4px;padding:0 6px;color:var(--muted)}
+.arg.undoc{border-color:var(--warn);color:var(--warn)}
+.instr{font:12px/1.5 var(--mono);background:var(--faint);border-radius:8px;padding:12px;white-space:pre-wrap;color:var(--muted);max-height:180px;overflow:auto}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px;padding-top:18px;border-top:1px solid var(--faint)}
+.actions .ci{flex-basis:100%;font:12px var(--mono);background:var(--faint);border-radius:8px;padding:10px 12px;color:var(--ink);overflow-x:auto;white-space:nowrap}
+.err{color:var(--bad)}
+.empty{border:1px dashed var(--line);border-radius:14px;padding:28px;text-align:center;color:var(--muted);font-size:14px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+footer{margin-top:56px;font-size:12px;color:var(--muted);display:flex;gap:16px;flex-wrap:wrap}
+@media (max-width:620px){.top{grid-template-columns:1fr}.board td.url,.board th.url{display:none}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <span class="brand"><b>prowl</b>-bench</span><span class="ver">v{{VERSION}}</span>
+  <nav><a href="https://github.com/opcastil11/prowl-bench" target="_blank" rel="noopener">GitHub</a><a href="https://prowlrank.com" target="_blank" rel="noopener">prowlrank.com</a></nav>
+</header>
+
+<h1>Can an AI agent actually use your MCP server?</h1>
+<p class="lede">Paste an MCP endpoint. prowl-bench handshakes, lists the tools and grades what an agent depends on: discovery, docs, schemas, latency and guidance. Deterministic, read-only (it never calls a tool), no API key.</p>
+
+<form id="f" autocomplete="off">
+  <input id="url" type="url" required placeholder="https://your-server.example.com/mcp" aria-label="MCP server URL">
+  <button class="primary" id="go" type="submit">Score it</button>
+</form>
+<div class="chips" id="chips"><span>Try one:</span></div>
+<div class="note">Runs on your machine. The URL is only contacted from here.</div>
+
+<section id="boardsec" hidden>
+  <h2>Leaderboard <span class="grow"></span><button class="small" id="clear" type="button">Clear</button></h2>
+  <table class="board"><thead><tr><th class="num" style="text-align:right">Score</th><th>Server</th><th class="url">Endpoint</th><th></th></tr></thead><tbody id="board"></tbody></table>
+</section>
+
+<section>
+  <h2>Results</h2>
+  <div id="results"><div class="empty" id="empty">No servers scored yet. Paste a URL above, or pick one of the examples.</div></div>
+</section>
+
+<footer><span>Score = deterministic MCP conformance (6 dimensions). For the multi-LLM judgement run <code>prowl-bench run</code>.</span></footer>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const DIMS = {
+  reachability:["Reachability","The endpoint answers the MCP handshake without a login wall."],
+  tool_discovery:["Tool discovery","tools/list returns tools an agent can pick from."],
+  tool_documentation:["Tool docs","Every tool says what it does, in words a model can match to a task."],
+  schema_quality:["Schemas","Inputs have JSON schemas, and each argument is described."],
+  latency:["Latency","Handshake + tools/list time. Agents pay it on every session."],
+  agent_guidance:["Guidance","The server sends `instructions`: free context read before any tool choice."],
+};
+const KEY = "prowl-bench-ui-runs";
+const $ = s => document.querySelector(s);
+const el = (tag, attrs={}, ...kids) => {
+  const n = document.createElement(tag);
+  for (const [k,v] of Object.entries(attrs)) {
+    if (k === "class") n.className = v; else if (k === "text") n.textContent = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v);
+  }
+  for (const k of kids.flat()) if (k != null && k !== false) n.append(k.nodeType ? k : document.createTextNode(k));
+  return n;
+};
+const color = s => s >= 85 ? "var(--good)" : s >= 60 ? "var(--warn)" : "var(--bad)";
+const nameOf = r => (r.server && r.server.name) || hostOf(r.endpoint || r.input_url);
+const hostOf = u => { try { return new URL(u).host } catch { return u } };
+const toast = msg => { const t=$("#toast"); t.textContent=msg; t.classList.add("on"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("on"),1600); };
+const copy = (txt, msg) => navigator.clipboard.writeText(txt).then(()=>toast(msg||"Copied"), ()=>toast("Copy failed"));
+
+let runs = [];
+try { runs = JSON.parse(localStorage.getItem(KEY) || "[]") } catch { runs = [] }
+const save = () => localStorage.setItem(KEY, JSON.stringify(runs.slice(0, 40)));
+
+function verdict(r) {
+  if (!r.reachable) {
+    const auth = (r.findings||[]).some(f => /authentication/i.test(f.detail));
+    return auth ? "Alive, but gated: an agent sees a login wall before it sees a single tool."
+                : "No MCP server answered at this address.";
+  }
+  const weak = Object.entries(r.dimensions||{}).filter(([,v]) => v < 7).map(([k]) => (DIMS[k]||[k])[0].toLowerCase());
+  if (r.overall >= 90) return weak.length ? `Agent-ready. The one gap: ${weak.join(", ")}.` : "Agent-ready. Nothing to fix.";
+  if (r.overall >= 70) return `Usable by agents, with friction in ${weak.join(", ") || "a few places"}.`;
+  return `Agents will struggle here: ${weak.join(", ") || "several dimensions"}.`;
+}
+
+function ring(score) {
+  const r = 48, c = 2*Math.PI*r, off = c*(1-score/100);
+  const svg = `<svg width="112" height="112" viewBox="0 0 112 112" aria-hidden="true"><circle cx="56" cy="56" r="${r}" fill="none" stroke="var(--track)" stroke-width="9"/><circle cx="56" cy="56" r="${r}" fill="none" stroke="${color(score)}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${off}"/></svg>`;
+  const w = el("div", {class:"ring", role:"img", "aria-label":`Score ${score} out of 100`});
+  w.innerHTML = svg; // numbers only, no server text
+  w.append(el("div",{class:"v"}, el("b",{text:String(score), style:`color:${color(score)}`}), el("span",{text:"/ 100"})));
+  return w;
+}
+
+function card(r) {
+  const s = r.server || {};
+  const tags = [s.version && `v${s.version}`, s.protocol_version && `MCP ${s.protocol_version}`, s.framing, r.latency_ms != null && `${r.latency_ms} ms`, r.tools && `${r.tools.total} tools`].filter(Boolean);
+  const c = el("article", {class:"card", id:`run-${r.id}`},
+    el("div",{class:"top"}, ring(r.overall),
+      el("div",{},
+        el("p",{class:"title", text:nameOf(r)}),
+        el("div",{class:"endpoint", text:r.endpoint || r.input_url}),
+        el("div",{class:"meta"}, tags.map(t => el("span",{class:"tag", text:t}))),
+        el("p",{class:"verdict", text:verdict(r)}))));
+
+  const dims = el("div",{class:"dims"});
+  for (const [k,v] of Object.entries(r.dimensions||{})) {
+    const [label, help] = DIMS[k] || [k, ""];
+    const i = el("i",{style:`width:0;background:${color(v*10)}`});
+    dims.append(el("div",{class:"dim"}, el("div",{class:"row"}, el("b",{text:label}), el("span",{text:`${v.toFixed(1)}/10`})), el("div",{class:"bar"}, i), el("p",{text:help})));
+    requestAnimationFrame(() => requestAnimationFrame(() => i.style.width = `${v*10}%`));
+  }
+  c.append(dims);
+
+  const f = r.findings || [];
+  c.append(el("h3",{}, "What to fix ", el("span",{class:"count", text:String(f.length)})));
+  if (!f.length) c.append(el("div",{class:"clean", text:"✓ No findings. An agent has everything it needs to pick and call these tools."}));
+  for (const x of f) c.append(el("div",{class:`finding ${x.severity}`}, el("div",{}, el("span",{class:"sev", text:x.severity}), x.detail), x.fix && el("div",{class:"fix", text:x.fix})));
+
+  if (r.instructions) c.append(el("h3",{text:"Instructions the server gives agents"}), el("div",{class:"instr", text:r.instructions}));
+
+  if ((r.tool_list||[]).length) {
+    const d = el("details",{class:"tools"}, el("summary",{text:`Tools an agent sees (${r.tool_list.length})`}));
+    for (const t of r.tool_list) {
+      const undoc = new Set(t.undocumented_args||[]);
+      d.append(el("div",{class:"tool"}, el("code",{text:t.name}), !t.has_schema && el("span",{class:"sev", style:"color:var(--bad);margin-left:8px", text:"no schema"}),
+        el("div",{class:"d", text:t.description || "— no description —"}),
+        t.args.length ? el("div",{class:"args"}, t.args.map(a => el("span",{class:"arg"+(undoc.has(a)?" undoc":""), title:undoc.has(a)?"no description":"", text:a}))) : null));
+    }
+    c.append(d);
+  }
+
+  const min = Math.max(0, Math.floor(r.overall/5)*5 - 5);
+  const cmd = `uvx prowl-bench mcp ${r.endpoint || r.input_url} --min-score ${min}`;
+  c.append(el("div",{class:"actions"},
+    el("button",{class:"small", type:"button", text:"Download badge", onclick:()=>{ const a=el("a",{href:`/badge.svg?score=${r.overall}`, download:"prowl-score.svg"}); document.body.append(a); a.click(); a.remove(); }}),
+    el("button",{class:"small", type:"button", text:"Copy badge markdown", onclick:()=>copy(`[![agent-ready ${r.overall}/100](./prowl-score.svg)](https://github.com/opcastil11/prowl-bench)`, "Badge markdown copied (commit prowl-score.svg next to it)")}),
+    el("button",{class:"small", type:"button", text:"Copy JSON", onclick:()=>copy(JSON.stringify(r,null,2), "Report JSON copied")}),
+    el("button",{class:"small", type:"button", text:"Re-run", onclick:()=>score(r.input_url || r.endpoint)}),
+    el("div",{class:"ci", title:"Fail CI when the score drops", text:`# CI gate: ${cmd}`})));
+  return c;
+}
+
+function errCard(url, msg) {
+  return el("article",{class:"card"}, el("p",{class:"title", text:hostOf(url)}), el("div",{class:"endpoint", text:url}), el("p",{class:"err", text:msg}));
+}
+
+function render() {
+  const res = $("#results"); res.replaceChildren();
+  if (!runs.length) res.append(el("div",{class:"empty", id:"empty", text:"No servers scored yet. Paste a URL above, or pick one of the examples."}));
+  for (const r of runs) res.append(card(r));
+  const board = $("#board"); board.replaceChildren();
+  const latest = new Map();
+  for (const r of runs) { const k = r.endpoint || r.input_url; if (!latest.has(k)) latest.set(k, r); }
+  const rows = [...latest.values()].sort((a,b) => b.overall - a.overall);
+  $("#boardsec").hidden = rows.length < 2;
+  for (const r of rows) board.append(el("tr",{onclick:()=>document.getElementById(`run-${r.id}`).scrollIntoView({behavior:"smooth"})},
+    el("td",{class:"num", text:String(r.overall), style:`color:${color(r.overall)}`}),
+    el("td",{}, nameOf(r)), el("td",{class:"url", text:r.endpoint || r.input_url}),
+    el("td",{}, el("span",{class:"spark"}, el("i",{style:`width:${r.overall}%;background:${color(r.overall)}`})))));
+}
+
+async function score(url) {
+  url = url.trim(); if (!url) return;
+  const go = $("#go"); go.disabled = true;
+  const pend = el("div",{class:"card pending"}, el("div",{class:"spin"}), el("span",{}, "Scoring ", el("code",{text:url}), "… handshake, tools/list, grading"));
+  $("#results").prepend(pend); $("#empty")?.remove();
+  try {
+    const resp = await fetch(`/api/score?url=${encodeURIComponent(url)}`);
+    const data = await resp.json();
+    pend.remove();
+    if (!resp.ok) { $("#results").prepend(errCard(url, data.error || `HTTP ${resp.status}`)); return; }
+    data.id = Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+    runs.unshift(data); save(); render();
+    document.getElementById(`run-${data.id}`).scrollIntoView({behavior:"smooth", block:"start"});
+  } catch (e) {
+    pend.remove(); $("#results").prepend(errCard(url, `Could not reach the local prowl-bench server: ${e.message}`));
+  } finally { go.disabled = false; }
+}
+
+$("#f").addEventListener("submit", e => { e.preventDefault(); score($("#url").value); });
+$("#clear").addEventListener("click", () => { runs = []; save(); render(); });
+fetch("/api/demo").then(r => r.json()).then(d => {
+  for (const u of d.servers) $("#chips").append(el("button",{class:"chip", type:"button", text:hostOf(u), title:u, onclick:()=>{ $("#url").value=u; score(u); }}));
+  $("#chips").append(el("button",{class:"chip", type:"button", text:"score all →", onclick:async()=>{ for (const u of d.servers) await score(u); }}));
+});
+const pre = new URLSearchParams(location.search).get("url");
+render();
+if (pre) { $("#url").value = pre; score(pre); }
+</script>
+</body>
+</html>
