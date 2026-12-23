@@ -47,3 +47,18 @@ def test_bracketed_leading_text_and_tab_indented_repair():
     assert extract_json('[Note] Evaluation completed: {"score": 9}') == {"score": 9}
     assert extract_json('{\n\t"score": 9,\n}') == {"score": 9}
     assert extract_json('{"a": "x,}"}') == {"a": "x,}"}
+
+
+@pytest.mark.parametrize("text", [
+    '{"overall": 72, "dimensions": {"latency": 8}, "issues": ["slow',
+    '{"tests": [{"id": "t1", "method": "GET"}, {"id": "t2", "meth',
+    '```json\n{"overall": 72, "dimensions": {"latency": 8}, "iss\n```',
+])
+def test_refuses_a_fragment_of_a_cut_off_answer(text):
+    """The inner object decodes fine, but it is not the answer."""
+    with pytest.raises(ValueError):
+        extract_json(text)
+
+
+def test_ignores_unclosed_prose_brackets():
+    assert extract_json('[Note: see {docs} {"score": 9}') == {"score": 9}

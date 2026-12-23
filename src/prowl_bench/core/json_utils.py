@@ -43,9 +43,39 @@ def _json_candidates(text: str) -> list[str]:
     return cands
 
 
+_JSON_START = re.compile(r'\{\s*"|\[\s*\{')
+
+
+def _is_cut_off(raw: str) -> bool:
+    """True when `raw` opens like real JSON and the text ends before that bracket closes."""
+    if not _JSON_START.match(raw):
+        return False
+    depth, in_str, esc = 0, False, False
+    for ch in raw:
+        if in_str:
+            if esc:
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif ch == '"':
+                in_str = False
+        elif ch == '"':
+            in_str = True
+        elif ch in "{[":
+            depth += 1
+        elif ch in "}]":
+            depth -= 1
+            if depth == 0:
+                return False
+    return True
+
+
 def _decode_first(raw: str):
     """Longest JSON object/array in the text, trying every '{'/'[' start, so leading prose such as
-    '[Note] Result: {...}' does not stop the search at the bracketed note."""
+    '[Note] Result: {...}' does not stop the search at the bracketed note.
+
+    The search stops at an answer cut off by the token limit: what decodes inside it is a fragment
+    (one test of a plan, the `dimensions` of a score), and callers would read it as the whole."""
     dec = json.JSONDecoder()
     best, best_len = None, -1
     for i, ch in enumerate(raw):
@@ -59,6 +89,9 @@ def _decode_first(raw: str):
             if isinstance(obj, (dict, list)) and end > best_len:
                 best, best_len = obj, end
             break
+        else:
+            if _is_cut_off(raw[i:]):
+                break
     if best_len < 0:
         raise ValueError("no JSON")
     return best
