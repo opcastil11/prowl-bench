@@ -1,9 +1,11 @@
 """Every arena task must be solvable, and must fail when nothing (or too much) is done."""
 
+import asyncio
 import json
 
 import pytest
 
+from prowl_bench.arena import runner
 from prowl_bench.arena.runner import learn, parse, run_arena, solve
 from prowl_bench.arena.worlds import WORLDS, Dockyard, Ferrypay, Roomly
 
@@ -182,3 +184,109 @@ def test_agent_cli_output_parsers():
         ]
     )
     assert _opencode_out(oc) == ("{}", 0.5, 7)
+
+
+# --- malformed replies and broken CLIs (issue #7) ---
+
+
+@pytest.mark.parametrize("amount", ["0", "000", "²", "٣", "-5", "1.5", "", 500, "9" * 5000])
+def test_ferrypay_only_takes_positive_ascii_cents(amount):
+    w = Ferrypay()
+    assert w.call("POST", "/charges", K, {"customer": "cus_1", "amount": amount, "currency": "usd"})[0] == 400
+    pay(w, "cus_1", 800, "usd")
+    charge = next(iter(w.charges))
+    assert w.call("POST", "/refunds", K, {"charge": charge, "amount": amount})[0] == 400
+    assert w.shape() == [("Ada Reyes", 800, "usd", True, 0)]
+
+
+def test_parse_skips_braces_in_the_preamble_but_never_returns_a_fragment():
+    assert parse('I will use {id} here.\n{"think": "x", "requests": []}') == {"think": "x", "requests": []}
+    assert parse('{"think": "x", "requests": [{"method": "GET", "path": "/a", "body": {"done": true}}') is None
+    assert parse("{" * 50) is None
+
+
+async def test_odd_reply_values_do_not_crash_the_loop():
+    replies = iter(
+        [
+            '{"requests": 5, "score": NaN, "guide": null}',
+            '{"requests": {"method": "GET"}, "score": Infinity, "guide": "null"}',
+            '{"requests": [1, null], "score": 1e400, "guide": "false"}',
+            '{"requests": [], "score": 250, "guide": "use cents"}',
+        ]
+    )
+
+    async def backend(model, system, user):
+        return next(replies), 0.0, 1
+
+    s = await learn(backend, "m", "ferrypay", 0)
+    assert s.guide == "use cents" and s.stop == "finished"
+    assert [x.score for x in s.steps] == [None, None, None, 100]
+
+
+async def test_a_string_false_does_not_finish_a_task():
+    replies = iter(['{"requests": [], "done": "false"}', '{"requests": [], "done": "true"}'])
+
+    async def backend(model, system, user):
+        return next(replies), 0.0, 1
+
+    r = await solve(backend, "m", "ferrypay", Ferrypay.heldout[0], "")
+    assert len(r.steps) == 2
+
+
+def test_cli_streams_with_non_object_lines_are_read():
+    noise = '1\n"x"\n[]\nnull\nnot json\n'
+    codex = '{"type": "item.completed", "item": {"type": "agent_message", "text": "hi"}}\n'
+    assert runner._codex_out(noise + '{"type": "item.completed", "item": 3}\n' + codex) == ("hi", 0.0, 0)
+    opencode = '{"type": "text", "part": {"text": "hi"}}\n'
+    assert runner._opencode_out(noise + '{"type": "step_finish", "part": []}\n' + opencode) == ("hi", 0.0, 0)
+
+
+@pytest.fixture
+def tmp_arena(tmp_path, monkeypatch):
+    monkeypatch.setattr(runner.tempfile, "tempdir", str(tmp_path / "t"))
+    (tmp_path / "t").mkdir()
+    return tmp_path / "t"
+
+
+async def test_a_missing_cli_drops_the_run_and_leaves_no_folder(tmp_arena, monkeypatch):
+    monkeypatch.setattr(runner.shutil, "which", lambda name: None)
+    monkeypatch.setenv("PATH", str(tmp_arena))
+    notes = []
+    r = await run_arena(runner.any_cli, ["codex:x"], "codex:x", ["ferrypay"], 1, note=notes.append)
+    assert r["dropped"] == 3 and not r["sessions"]
+    assert any("cannot run codex" in n for n in notes)
+    assert list(tmp_arena.iterdir()) == []
+
+
+async def test_a_timed_out_cli_is_reaped_before_its_folder_goes(tmp_arena, monkeypatch):
+    procs, real_exec, real_wait = [], asyncio.create_subprocess_exec, asyncio.wait_for
+
+    async def spy(*a, **k):
+        procs.append(await real_exec(*a, **k))
+        return procs[-1]
+
+    async def nap(s):
+        pass
+
+    monkeypatch.setattr(runner.asyncio, "create_subprocess_exec", spy)
+    monkeypatch.setattr(runner.asyncio, "wait_for", lambda c, timeout: real_wait(c, 0.1 if timeout > 60 else timeout))
+    monkeypatch.setattr(runner.asyncio, "sleep", nap)
+    with pytest.raises(RuntimeError, match="backend failed"):
+        await runner._agent_cli(["sleep", "30"], runner._codex_out, "m", "s", "u")
+    assert len(procs) == 4 and all(p.returncode is not None for p in procs)
+    assert list(tmp_arena.iterdir()) == []
+
+
+async def test_claude_cli_retries_json_without_the_expected_fields(tmp_arena, monkeypatch):
+    fake = tmp_arena.parent / "claude"
+
+    async def nap(s):
+        pass
+
+    monkeypatch.setattr(runner.shutil, "which", lambda name: str(fake))
+    monkeypatch.setattr(runner.asyncio, "sleep", nap)
+    for out in ("[]", "{}", '{"result": null, "total_cost_usd": 0}', '{"result": "x", "total_cost_usd": null}'):
+        fake.write_text(f"#!/bin/sh\ncat >/dev/null\necho '{out}'\n")
+        fake.chmod(0o755)
+        with pytest.raises(RuntimeError, match="backend failed"):
+            await runner.claude_cli("m", "s", "u")

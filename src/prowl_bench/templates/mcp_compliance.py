@@ -126,7 +126,7 @@ class McpComplianceTemplate(BaseBenchmarkTemplate):
                             "name": t.name,
                             "description": (t.description or "")[:300],
                             "has_schema": bool(t.input_schema),
-                            "property_count": len((t.input_schema or {}).get("properties") or {}),
+                            "property_count": len(t.properties),
                         }
                         for t in probe.tools[:40]
                     ],

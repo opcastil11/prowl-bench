@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from html import escape
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -18,8 +19,13 @@ from urllib.parse import parse_qs, urlparse
 
 from prowl_bench import __version__
 
-LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "[::1]"}
+LOOPBACK_HOST = re.compile(r"(127\.0\.0\.1|localhost|\[::1\])(:\d+)?", re.IGNORECASE)
 MAX_TOOLS = 200
+
+
+def _described(spec) -> bool:
+    desc = spec.get("description") if isinstance(spec, dict) else None
+    return isinstance(desc, str) and bool(desc.strip())
 
 
 def score_url(url: str, timeout: float) -> dict:
@@ -35,12 +41,8 @@ def score_url(url: str, timeout: float) -> dict:
             "name": t.name,
             "description": (t.description or "").strip()[:400],
             "has_schema": bool(t.input_schema),
-            "args": sorted(((t.input_schema or {}).get("properties") or {}).keys()),
-            "undocumented_args": sorted(
-                k
-                for k, v in ((t.input_schema or {}).get("properties") or {}).items()
-                if not (isinstance(v, dict) and (v.get("description") or "").strip())
-            ),
+            "args": sorted(t.properties),
+            "undocumented_args": sorted(k for k, v in t.properties.items() if not _described(v)),
         }
         for t in probe.tools[:MAX_TOOLS]
     ]
@@ -80,8 +82,7 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def _host_ok(self) -> bool:
-        host = (self.headers.get("Host") or "").rsplit(":", 1)[0].lower()
-        return host in LOOPBACK_HOSTS
+        return LOOPBACK_HOST.fullmatch(self.headers.get("Host") or "") is not None
 
     def _send(self, status: int, body: bytes, ctype: str, extra: dict | None = None) -> None:
         self.send_response(status)
