@@ -7,6 +7,7 @@ import logging
 import httpx
 
 from prowl_bench.config import get_config
+from prowl_bench.core.request_builder import test_passed
 from prowl_bench.core.types import BenchmarkReport
 
 log = logging.getLogger("prowl_bench.provider")
@@ -133,7 +134,9 @@ def _report_to_results(report: BenchmarkReport) -> dict:
                 if r.status_code is not None
             ],
             "total_tests": len(report.execution_results),
-            "passed": sum(1 for r in report.execution_results if r.status_code and 200 <= r.status_code < 300),
+            "passed": sum(
+                1 for r in report.execution_results if test_passed(r.status_code, r.test_intent, r.expected_status)
+            ),
         },
     }
 

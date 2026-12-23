@@ -54,6 +54,7 @@ Respond with valid JSON:
       "headers": {},
       "payload": {},
       "expected_status": 200,
+      "intent": "happy_path",
       "expected_behavior": "Returns list of items",
       "metrics": ["latency", "accuracy", "status_code"],
       "validation": {"field": "data", "type": "array", "min_length": 1}
@@ -83,6 +84,21 @@ Design tests that:
 4. Verify pricing claims if possible (token counts, usage headers)
 5. Test error handling (bad inputs, missing params)
 6. Respect rate limits -- never exceed declared limits
+
+For EVERY test, set `intent` to one of:
+  - "happy_path" -- realistic payload that SHOULD succeed (set expected_status to the 2xx code)
+  - "validation" -- intentionally malformed/missing-field payload that SHOULD be rejected
+    (set expected_status to 400 or 422)
+  - "auth" -- missing or wrong credential (set expected_status to 401 or 403)
+  - "stress" -- load/edge-case test
+
+This is load-bearing for scoring: a "validation" or "auth" test that gets its 4xx is a
+SUCCESS. Mislabeling one as happy_path penalizes the API for behaving correctly.
+
+Credentials: the vendor's saved key is added for you to every test except "auth" ones, so
+NEVER write an API key, token or placeholder in `headers` or in the endpoint. In an "auth"
+test nothing is added: to test a missing credential leave the auth header out, and to test
+a wrong one write an obviously invalid value (e.g. "Bearer invalid-key").
 
 For LLM providers specifically:
 - Test with a known prompt and measure token counts
@@ -129,12 +145,16 @@ Respond with valid JSON:
   "recommendations": ["list of improvement suggestions"]
 }
 
+Tests carry `test_intent` and `expected_status`. An "auth" test answered with 401/403, or a
+"validation" test answered with 400/422, is the service working correctly: count it as a
+success, never as a failure or an issue.
+
 Scoring guidelines (each dimension 0-10):
 
 - token_efficiency: Estimate total tokens an LLM would need to read docs + construct a correct
   API call + parse the response. <500 tokens total = 10, <1000 = 8, <2000 = 6, <5000 = 4, >5000 = 2
 
-- first_try_success: Based on test results -- what % of calls succeeded on first attempt with
+- first_try_success: Based on "happy_path" tests only -- what % succeeded on first attempt with
   correct params? 100% = 10, 90% = 8, 70% = 6, 50% = 4, <50% = 2
 
 - response_parseability: Are responses clean JSON with predictable structure? Or HTML/XML/inconsistent?
@@ -278,6 +298,10 @@ Respond with valid JSON:
   "recommendations": []
 }
 
+Tests carry `test_intent` and `expected_status`. An "auth" test answered with 401/403, or a
+"validation" test answered with 400/422, is the service working correctly: count it as a
+success, never as a failure or an issue.
+
 DeFi-specific scoring adjustments:
 - token_efficiency: How concisely does the API expose yield/staking data? Clean endpoints = 10
 - first_try_success: Do yield endpoints return correct data on first call? Accurate APY = 10
@@ -316,6 +340,10 @@ Respond with valid JSON:
   "issues": [],
   "recommendations": []
 }
+
+Tests carry `test_intent` and `expected_status`. An "auth" test answered with 401/403, or a
+"validation" test answered with 400/422, is the service working correctly: count it as a
+success, never as a failure or an issue.
 
 Crypto-specific scoring:
 - token_efficiency: Can an agent get market data in minimal API calls? Clean REST = 10

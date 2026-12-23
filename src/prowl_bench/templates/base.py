@@ -66,8 +66,18 @@ class BaseBenchmarkTemplate(ABC):
 
         plan = await self.plan(analysis)
         exec_results = await self.execute(plan, analysis, credential)
-        score = await self.interpret(analysis, exec_results)
-        return TemplateRunResult(score=score, analysis=analysis, execution_results=list(exec_results or []))
+        # A call our own sandbox refused says nothing about the service.
+        measured = [
+            r
+            for r in exec_results or []
+            if r.status_code is not None or not (r.error or "").startswith("SANDBOX_BLOCKED")
+        ]
+        if exec_results and not measured:
+            raise RuntimeError(
+                f"prowl-bench refused every request ({exec_results[0].error}); nothing was measured, so there is no score"
+            )
+        score = await self.interpret(analysis, measured)
+        return TemplateRunResult(score=score, analysis=analysis, execution_results=measured)
 
     async def run(
         self,

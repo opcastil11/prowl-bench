@@ -19,6 +19,7 @@ from prowl_bench.core.types import (
     NormalizedScore,
     BenchmarkReport,
 )
+from prowl_bench.core.request_builder import build_headers, build_url, expected_status_code
 from prowl_bench.core.scoring import compute_score
 from prowl_bench.core.json_utils import extract_json
 from prowl_bench.llm.router import call_llm, get_available_providers
@@ -132,8 +133,12 @@ async def execute_benchmark(
     cfg = get_config()
     results: list[BenchmarkExecutionResult] = []
 
-    auth_headers = {}
+    auth_headers: dict[str, str] = {}
+    auth_params: dict[str, str] = {}
+    raw_credential = (raw_credential or "").strip() or None
     if raw_credential:
+        if analysis.auth_method == "query_param":
+            auth_params[analysis.auth_config.get("param", "api_key")] = raw_credential
         auth_headers = _build_auth_headers(analysis, raw_credential)
 
     base = analysis.base_url.rstrip("/")
@@ -146,13 +151,15 @@ async def execute_benchmark(
             endpoint = test.get("endpoint", "")
             method = test.get("method", "GET").upper()
             url = f"{base}{endpoint}"
-            headers = {**auth_headers, **test.get("headers", {})}
+            headers: dict[str, str] = {}
             payload = test.get("payload")
+            expected_status = expected_status_code(test)
 
             try:
                 url = validate_url(url, service_base_url=base)
                 payload = validate_payload(payload)
-                headers = validate_headers(headers, raw_credential)
+                headers = validate_headers(build_headers(test, auth_headers), raw_credential)
+                url = build_url(url, test, auth_params)
             except SandboxViolation as exc:
                 log.warning("Sandbox blocked request: %s -- %s", url, exc)
                 results.append(
@@ -166,14 +173,11 @@ async def execute_benchmark(
                         response_headers={},
                         latency_ms=0,
                         error=f"SANDBOX_BLOCKED: {exc}",
+                        expected_status=expected_status,
+                        test_intent=test.get("intent"),
                     )
                 )
                 continue
-
-            params = {}
-            if analysis.auth_method == "query_param" and raw_credential:
-                param_name = analysis.auth_config.get("param", "api_key")
-                params[param_name] = raw_credential
 
             if "accept" not in {k.lower() for k in headers}:
                 headers["Accept"] = "application/json"
@@ -181,15 +185,15 @@ async def execute_benchmark(
             start = time.monotonic()
             try:
                 if method == "GET":
-                    resp = await client.get(url, headers=headers, params=params)
+                    resp = await client.get(url, headers=headers)
                 elif method == "POST":
-                    resp = await client.post(url, headers=headers, params=params, json=payload)
+                    resp = await client.post(url, headers=headers, json=payload)
                 elif method == "PUT":
-                    resp = await client.put(url, headers=headers, params=params, json=payload)
+                    resp = await client.put(url, headers=headers, json=payload)
                 elif method == "DELETE":
-                    resp = await client.delete(url, headers=headers, params=params)
+                    resp = await client.delete(url, headers=headers)
                 else:
-                    resp = await client.request(method, url, headers=headers, params=params, json=payload)
+                    resp = await client.request(method, url, headers=headers, json=payload)
 
                 latency_ms = int((time.monotonic() - start) * 1000)
                 content_type = resp.headers.get("content-type", "")
@@ -222,6 +226,8 @@ async def execute_benchmark(
                         response_headers=dict(resp.headers),
                         latency_ms=latency_ms,
                         error=error_note,
+                        expected_status=expected_status,
+                        test_intent=test.get("intent"),
                     )
                 )
 
@@ -238,6 +244,8 @@ async def execute_benchmark(
                         response_headers={},
                         latency_ms=latency_ms,
                         error=str(exc),
+                        expected_status=expected_status,
+                        test_intent=test.get("intent"),
                     )
                 )
 
@@ -265,6 +273,8 @@ async def interpret_results(
                 "endpoint": r.endpoint,
                 "method": r.method,
                 "status_code": r.status_code,
+                "expected_status": r.expected_status,
+                "test_intent": r.test_intent,
                 "latency_ms": r.latency_ms,
                 "error": r.error,
                 "response_preview": str(r.response_body)[:500] if r.response_body else None,
@@ -317,6 +327,8 @@ async def interpret_results_multi(
                 "endpoint": r.endpoint,
                 "method": r.method,
                 "status_code": r.status_code,
+                "expected_status": r.expected_status,
+                "test_intent": r.test_intent,
                 "latency_ms": r.latency_ms,
                 "error": r.error,
                 "response_preview": str(r.response_body)[:500] if r.response_body else None,

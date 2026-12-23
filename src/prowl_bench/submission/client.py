@@ -15,6 +15,7 @@ import logging
 import httpx
 
 from prowl_bench.config import get_config
+from prowl_bench.core.request_builder import test_passed
 from prowl_bench.core.types import BenchmarkReport
 
 log = logging.getLogger("prowl_bench.submission")
@@ -50,7 +51,7 @@ def _execution_to_test_results(report: BenchmarkReport) -> list[dict]:
         out.append(
             {
                 "test_case_id": r.test_name or r.endpoint or "unnamed",
-                "passed": bool(r.status_code and 200 <= r.status_code < 300),
+                "passed": test_passed(r.status_code, r.test_intent, r.expected_status),
                 "actual_status": r.status_code,
                 "latency_ms": r.latency_ms,
                 "error": r.error,

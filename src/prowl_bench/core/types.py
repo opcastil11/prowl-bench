@@ -49,6 +49,9 @@ class BenchmarkExecutionResult:
     response_headers: dict
     latency_ms: int
     error: str | None = None
+    # What the planner meant: a 401 on an "auth" test is the right answer.
+    expected_status: int | None = None
+    test_intent: str | None = None
     timestamp: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 

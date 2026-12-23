@@ -96,6 +96,8 @@ class DefiYieldTemplate(BaseBenchmarkTemplate):
                 "status_code": r.status_code,
                 "latency_ms": r.latency_ms,
                 "error": r.error,
+                "test_intent": r.test_intent,
+                "expected_status": r.expected_status,
                 "response_preview": str(r.response_body)[:500] if r.response_body else None,
             }
             for r in results
