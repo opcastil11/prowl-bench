@@ -65,6 +65,11 @@ def _int(v) -> bool:
     return isinstance(v, int) and not isinstance(v, bool)
 
 
+def _cents(v) -> bool:
+    """A positive whole number of cents as an ASCII string. str.isdigit() alone also accepts "0" and "²"."""
+    return isinstance(v, str) and len(v) <= 12 and v.isascii() and v.isdigit() and int(v) > 0
+
+
 class Ferrypay(World):
     """Payments. Hidden: idempotency header, cents as strings, settle before refund, cursor pages."""
 
@@ -109,7 +114,7 @@ Currency is "usd" or "eur"."""
             if b.get("customer") not in self.customers:
                 return self.err(400, "invalid customer", "`customer` must be a customer id.")
             a = b.get("amount")
-            if not (isinstance(a, str) and a.isdigit()):
+            if not _cents(a):
                 return self.err(400, "invalid amount", '`amount` must be a string of cents, e.g. "2000" for 20.00.')
             if b.get("currency") not in ("usd", "eur"):
                 return self.err(400, "invalid currency", '`currency` must be "usd" or "eur".')
@@ -141,7 +146,7 @@ Currency is "usd" or "eur"."""
             if not c:
                 return NOT_FOUND
             a = b.get("amount")
-            if not (isinstance(a, str) and a.isdigit()):
+            if not _cents(a):
                 return self.err(400, "invalid amount", '`amount` must be a string of cents, e.g. "500" for 5.00.')
             done = sum(int(r["amount"]) for r in self.refunds.values() if r["charge"] == c["id"])
             if c["status"] != "settled" or done + int(a) > int(c["amount"]):

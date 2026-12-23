@@ -123,6 +123,7 @@ footer{margin-top:56px;font-size:12px;color:var(--muted);display:flex;gap:16px;f
 
 <section>
   <h2>Results</h2>
+  <div id="live" aria-live="polite"></div>
   <div id="results"><div class="empty" id="empty">No servers scored yet. Paste a URL above, or pick one of the examples.</div></div>
 </section>
 
@@ -158,7 +159,9 @@ const copy = (txt, msg) => navigator.clipboard.writeText(txt).then(()=>toast(msg
 
 let runs = [];
 try { runs = JSON.parse(localStorage.getItem(KEY) || "[]") } catch { runs = [] }
-const save = () => localStorage.setItem(KEY, JSON.stringify(runs.slice(0, 40)));
+const save = () => { // storage can be full or blocked; the scores on screen are still good
+  try { localStorage.setItem(KEY, JSON.stringify(runs.slice(0, 40))) } catch { toast("Scored, but this browser could not save the history") }
+};
 
 function verdict(r) {
   if (!r.reachable) {
@@ -236,7 +239,7 @@ function errCard(url, msg) {
 
 function render() {
   const res = $("#results"); res.replaceChildren();
-  if (!runs.length) res.append(el("div",{class:"empty", id:"empty", text:"No servers scored yet. Paste a URL above, or pick one of the examples."}));
+  if (!runs.length && !live.size) res.append(el("div",{class:"empty", id:"empty", text:"No servers scored yet. Paste a URL above, or pick one of the examples."}));
   for (const r of runs) res.append(card(r));
   const board = $("#board"); board.replaceChildren();
   const latest = new Map();
@@ -249,26 +252,37 @@ function render() {
     el("td",{}, el("span",{class:"spark"}, el("i",{style:`width:${r.overall}%;background:${color(r.overall)}`})))));
 }
 
-async function score(url) {
-  url = url.trim(); if (!url) return;
-  const go = $("#go"); go.disabled = true;
-  const pend = el("div",{class:"card pending"}, el("div",{class:"spin"}), el("span",{}, "Scoring ", el("code",{text:url}), "… handshake, tools/list, grading"));
-  $("#results").prepend(pend); $("#empty")?.remove();
-  try {
-    const resp = await fetch(`/api/score?url=${encodeURIComponent(url)}`);
-    const data = await resp.json();
-    pend.remove();
-    if (!resp.ok) { $("#results").prepend(errCard(url, data.error || `HTTP ${resp.status}`)); return; }
-    data.id = Date.now().toString(36) + Math.random().toString(36).slice(2,6);
-    runs.unshift(data); save(); render();
-    document.getElementById(`run-${data.id}`).scrollIntoView({behavior:"smooth", block:"start"});
-  } catch (e) {
-    pend.remove(); $("#results").prepend(errCard(url, `Could not reach the local prowl-bench server: ${e.message}`));
-  } finally { go.disabled = false; }
+// Scores can overlap (chips, "score all", Re-run). Spinners and errors live in #live, one per URL,
+// so that a finished run redrawing #results never removes another run's card.
+const inflight = new Map();
+const live = new Map();
+const setLive = (url, node) => { live.get(url)?.remove(); live.delete(url); if (node) { live.set(url, node); $("#live").prepend(node); } };
+
+function score(url) {
+  url = url.trim(); if (!url) return Promise.resolve();
+  if (!inflight.has(url)) {
+    inflight.set(url, scoreOnce(url).finally(() => { inflight.delete(url); $("#go").disabled = inflight.size > 0; }));
+    $("#go").disabled = true;
+  }
+  return inflight.get(url);
+}
+
+async function scoreOnce(url) {
+  setLive(url, el("div",{class:"card pending"}, el("div",{class:"spin"}), el("span",{}, "Scoring ", el("code",{text:url}), "… handshake, tools/list, grading")));
+  $("#empty")?.remove();
+  let resp, data;
+  try { resp = await fetch(`/api/score?url=${encodeURIComponent(url)}`); }
+  catch (e) { return setLive(url, errCard(url, `Could not reach the local prowl-bench server: ${e.message}`)); }
+  try { data = await resp.json(); } catch { data = null; }
+  if (!resp.ok || !data) return setLive(url, errCard(url, data?.error || `The local server sent an unreadable reply (HTTP ${resp.status})`));
+  setLive(url, null);
+  data.id = Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+  runs.unshift(data); save(); render();
+  document.getElementById(`run-${data.id}`).scrollIntoView({behavior:"smooth", block:"start"});
 }
 
 $("#f").addEventListener("submit", e => { e.preventDefault(); score($("#url").value); });
-$("#clear").addEventListener("click", () => { runs = []; save(); render(); });
+$("#clear").addEventListener("click", () => { runs = []; for (const u of [...live.keys()]) if (!inflight.has(u)) setLive(u, null); save(); render(); });
 fetch("/api/demo").then(r => r.json()).then(d => {
   for (const u of d.servers) $("#chips").append(el("button",{class:"chip", type:"button", text:hostOf(u), title:u, onclick:()=>{ $("#url").value=u; score(u); }}));
   $("#chips").append(el("button",{class:"chip", type:"button", text:"score all →", onclick:async()=>{ for (const u of d.servers) await score(u); }}));

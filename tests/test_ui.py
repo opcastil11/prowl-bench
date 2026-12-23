@@ -73,3 +73,35 @@ def test_badge_colors_and_clamps():
     assert "#cf222e" in badge_svg(10)
     assert "100/100" in badge_svg(250) and "0/100" in badge_svg(-3)
     assert "&lt;x&gt;" in badge_svg(50, label="<x>")
+
+
+@pytest.mark.parametrize("host", ["[::1]", "[::1]:8080", "localhost", "LOCALHOST:1", "127.0.0.1:80"])
+def test_every_loopback_host_form_is_accepted(base_url, host):
+    assert get(base_url + "/api/demo", host=host)[0] == 200
+
+
+@pytest.mark.parametrize("host", ["[::2]", "::1", "localhost.evil.example", "127.0.0.1:80@evil.example", "[::1]x"])
+def test_lookalike_hosts_are_refused(base_url, host):
+    assert get(base_url + "/api/demo", host=host)[0] == 403
+
+
+def test_malformed_tool_schemas_are_scored_not_a_502(monkeypatch):
+    from prowl_bench import mcp
+    from prowl_bench.mcp.client import McpProbe, parse_tools
+
+    schemas = [
+        {"properties": ["a"]},
+        {"properties": "a"},
+        {"properties": 5},
+        {"properties": {"b": {"description": 7}, "a": {"description": "ok"}, "c": None}},
+    ]
+    tools = parse_tools({"tools": [{"name": f"t{i}", "inputSchema": s} for i, s in enumerate(schemas)]})
+    probe = McpProbe(endpoint="https://x.example/mcp", ok=True, tools=tools)
+
+    async def resolve(url, timeout):
+        return probe, [probe]
+
+    monkeypatch.setattr(mcp, "resolve_endpoint", resolve)
+    listed = ui_server.score_url("https://x.example/mcp", 1.0)["tool_list"]
+    assert [t["args"] for t in listed] == [[], [], [], ["a", "b", "c"]]
+    assert listed[3]["undocumented_args"] == ["b", "c"]

@@ -75,6 +75,12 @@ class McpTool:
     input_schema: dict[str, Any] | None = None
     annotations: dict[str, Any] | None = None
 
+    @property
+    def properties(self) -> dict[str, Any]:
+        """The declared arguments. A server can put anything here, so anything but an object counts as none."""
+        props = (self.input_schema or {}).get("properties")
+        return props if isinstance(props, dict) else {}
+
 
 @dataclass
 class McpProbe:

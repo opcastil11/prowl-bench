@@ -478,14 +478,13 @@ def _print_mcp_report(report, probe, attempts, show_tools: bool, elapsed: float)
     if show_tools and probe.tools:
         console.print()
         for tool in probe.tools:
-            props = (tool.input_schema or {}).get("properties") or {}
             flags = []
             if not tool.input_schema:
                 flags.append("[red]no schema[/red]")
             if not (tool.description or "").strip():
                 flags.append("[red]no description[/red]")
             suffix = f"  {' '.join(flags)}" if flags else ""
-            console.print(f"    [bold]{tool.name}[/bold] [dim]({len(props)} args)[/dim]{suffix}")
+            console.print(f"    [bold]{tool.name}[/bold] [dim]({len(tool.properties)} args)[/dim]{suffix}")
             if tool.description:
                 console.print(f"      [dim]{tool.description.strip()[:110]}[/dim]")
 
