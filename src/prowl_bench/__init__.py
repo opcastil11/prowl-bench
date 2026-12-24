@@ -8,7 +8,7 @@ Usage:
     prowl-bench run https://api.example.com --template api_benchmark --submit
 """
 
-__version__ = "0.4.0"
+__version__ = "0.4.1"
 
 from prowl_bench.core.types import (
     ServiceAnalysis,
