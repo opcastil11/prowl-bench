@@ -2,6 +2,8 @@
 
 import asyncio
 
+import pytest
+
 from prowl_bench.core.types import (
     BenchmarkExecutionResult,
     BenchmarkPlan,
@@ -58,3 +60,17 @@ def test_report_keeps_analysis_and_execution_results(monkeypatch):
     assert report.analysis.base_url == "https://api.example.com"
     ev = _report_to_results(report)["evidence"]
     assert ev["total_tests"] == 3 and len(ev["http_calls"]) == 3 and ev["passed"] == 0
+
+
+def test_no_scored_dimension_is_an_error_not_a_zero(monkeypatch):
+    from prowl_bench.core import pipeline
+
+    class _Empty(_Stub):
+        async def interpret(self, analysis, results):
+            score = await super().interpret(analysis, results)
+            score.dimensions = {"latency": None, "made_up": 9}
+            return score
+
+    monkeypatch.setitem(TEMPLATE_REGISTRY, "stub_evidence", _Empty())
+    with pytest.raises(RuntimeError, match="no scored dimension"):
+        asyncio.run(pipeline.run_benchmark("https://api.example.com", "Ex", "", template_slug="stub_evidence"))

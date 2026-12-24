@@ -5,6 +5,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
+from prowl_bench.core.scoring import has_scored_dimension
 from prowl_bench.core.types import (
     ServiceAnalysis,
     BenchmarkPlan,
@@ -77,6 +78,8 @@ class BaseBenchmarkTemplate(ABC):
                 f"prowl-bench refused every request ({exec_results[0].error}); nothing was measured, so there is no score"
             )
         score = await self.interpret(analysis, measured)
+        if not has_scored_dimension(score.dimensions):
+            raise RuntimeError("the model returned no scored dimension, so there is no score; run it again")
         return TemplateRunResult(score=score, analysis=analysis, execution_results=measured)
 
     async def run(

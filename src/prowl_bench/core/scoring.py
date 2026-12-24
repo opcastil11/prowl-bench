@@ -15,6 +15,12 @@ WEIGHTS = {
 }
 
 
+def has_scored_dimension(dimensions: dict | None) -> bool:
+    """True when at least one weighted dimension was measured. Without one there is nothing to
+    average, and compute_score's 0 would read as "tested, and terrible"."""
+    return any((dimensions or {}).get(d) is not None for d in WEIGHTS)
+
+
 def compute_score(dimensions: dict[str, float]) -> tuple[int, dict[str, int]]:
     """Compute overall score (0-100) from dimension scores (0-10 each).
 
