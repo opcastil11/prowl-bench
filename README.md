@@ -666,4 +666,6 @@ Apache 2.0 -- see [LICENSE](LICENSE).
 
 *SEO is for humans. ASO is for agents.*
 
+<a href="https://openhunts.com" target="_blank" title="OpenHunts Club"><img src="https://cdn.openhunts.com/badges/club.webp" alt="OpenHunts Club Member" width="195"></a>
+
 </div>
